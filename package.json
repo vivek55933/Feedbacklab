@@ -1,0 +1,31 @@
+{
+  "name": "feedbacklab-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces",
+    "dev:api": "npm --workspace=@feedbacklab/api run dev",
+    "dev:dashboard": "npm --workspace=@feedbacklab/dashboard run dev",
+    "dev:demo": "npm --workspace=@feedbacklab/demo-website run dev",
+    "build": "npm run build --workspaces",
+    "build:sdk": "npm --workspace=@feedbacklab/web-sdk run build",
+    "build:api": "npm --workspace=@feedbacklab/api run build",
+    "build:dashboard": "npm --workspace=@feedbacklab/dashboard run build",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "node --loader ts-node/esm prisma/seed.ts || tsx prisma/seed.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "dotenv": "^18.0.1",
+    "prisma": "^6.4.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

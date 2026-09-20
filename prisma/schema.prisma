@@ -1,0 +1,303 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Organization {
+  id        String    @id @default(uuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  projects  Project[]
+}
+
+model Project {
+  id             String          @id @default(uuid())
+  organizationId String
+  name           String
+  slug           String
+  description    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  environments   Environment[]
+  sdkKeys        SDKKey[]
+  allowedDomains AllowedDomain[]
+  users          User[]
+  sessions       Session[]
+  events         Event[]
+  forms          Form[]
+  responses      Response[]
+  webhooks       Webhook[]
+
+  @@unique([organizationId, slug])
+}
+
+model Environment {
+  id             String          @id @default(uuid())
+  projectId      String
+  name           String          // 'Development', 'Testing', 'Production'
+  slug           String          // 'development', 'testing', 'production'
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sdkKeys        SDKKey[]
+  allowedDomains AllowedDomain[]
+  users          User[]
+  sessions       Session[]
+  events         Event[]
+  forms          Form[]
+  responses      Response[]
+  webhooks       Webhook[]
+
+  @@unique([projectId, slug])
+}
+
+model SDKKey {
+  id            String       @id @default(uuid())
+  projectId     String
+  environmentId String
+  keyType       String       // 'publishable' or 'secret'
+  key           String       @unique // pk_dev_..., pk_test_..., pk_live_..., sk_...
+  name          String
+  lastUsedAt    DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment  @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@index([key])
+  @@index([projectId, environmentId])
+}
+
+model AllowedDomain {
+  id            String       @id @default(uuid())
+  projectId     String
+  environmentId String
+  domain        String       // e.g. 'http://localhost:3000', 'https://example.com', 'https://*.example.com'
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment  @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, environmentId, domain])
+}
+
+model User {
+  id             String       @id @default(uuid())
+  projectId      String
+  environmentId  String
+  externalUserId String?
+  anonymousId    String
+  firstSeenAt    DateTime     @default(now())
+  lastSeenAt     DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment    Environment  @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  traits         UserTrait[]
+  sessions       Session[]
+  events         Event[]
+  responses      Response[]
+
+  @@unique([projectId, environmentId, anonymousId])
+  @@index([projectId, environmentId, externalUserId])
+}
+
+model UserTrait {
+  id        String   @id @default(uuid())
+  userId    String
+  key       String
+  value     String   // Serialized value / JSON string
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+model Session {
+  id             String       @id @default(uuid())
+  projectId      String
+  environmentId  String
+  userId         String?
+  anonymousId    String
+  origin         String?
+  ip             String?
+  userAgent      String?
+  sdkVersion     String?
+  startedAt      DateTime     @default(now())
+  lastActivityAt DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment    Environment  @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  events         Event[]
+  responses      Response[]
+
+  @@index([projectId, environmentId])
+  @@index([anonymousId])
+}
+
+model Event {
+  id            String       @id @default(uuid())
+  projectId     String
+  environmentId String
+  sessionId     String?
+  userId        String?
+  eventName     String       // e.g. 'page_viewed', 'feature_used', 'feedback_opened', 'feedback_submitted'
+  properties    String       @default("{}") // JSON string
+  origin        String?
+  timestamp     DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment  @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  session       Session?     @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, environmentId, timestamp])
+  @@index([eventName])
+  @@index([sessionId])
+}
+
+model Form {
+  id            String          @id @default(uuid())
+  projectId     String
+  environmentId String
+  name          String
+  slug          String
+  shareId       String          @unique @default(uuid())
+  description   String?
+  status        String          @default("active") // 'active', 'draft', 'archived'
+  theme         String          @default("{\"primaryColor\":\"#6366f1\",\"position\":\"bottom-right\"}") // JSON string
+  settings      String          @default("{\"allowMultipleResponses\":true,\"showBranding\":true}") // JSON string
+  aiInsights    String?         // JSON string for aggregate form themes/insights
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment     @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  questions     FormQuestion[]
+  responses     Response[]
+
+  @@unique([projectId, environmentId, slug])
+  @@index([shareId])
+}
+
+model FormQuestion {
+  id          String           @id @default(uuid())
+  formId      String
+  type        String           // 'rating', 'nps', 'single_choice', 'multiple_choice', 'yes_no', 'short_text', 'long_text', 'dropdown'
+  title       String
+  description String?
+  isRequired  Boolean          @default(false)
+  orderIndex  Int              @default(0)
+  options     String           @default("[]") // JSON string for choices/dropdown
+  settings    String           @default("{}") // JSON string (min, max, labels)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  form        Form             @relation(fields: [formId], references: [id], onDelete: Cascade)
+  answers     ResponseAnswer[]
+
+  @@index([formId, orderIndex])
+}
+
+model Response {
+  id            String           @id @default(uuid())
+  formId        String
+  projectId     String
+  environmentId String
+  sessionId     String?
+  userId        String?
+  source        String           @default("sdk") // 'sdk', 'public_link'
+  origin        String?
+  context       String           @default("{}") // JSON context payload (page, plan, metadata)
+  sentiment     String?          // 'positive', 'neutral', 'negative'
+  score         Float?
+  reviewStatus  String           @default("unreviewed") // 'unreviewed', 'triaged', 'flagged', 'archived'
+  aiAnalysis    String?          // JSON string containing AI extracted themes, sentiment index, action, confidence
+  isComplete    Boolean          @default(true)
+  submittedAt   DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+
+  form          Form             @relation(fields: [formId], references: [id], onDelete: Cascade)
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment      @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  session       Session?         @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  answers       ResponseAnswer[]
+
+  @@index([projectId, environmentId, submittedAt])
+  @@index([formId])
+  @@index([sessionId])
+}
+
+model ResponseAnswer {
+  id           String       @id @default(uuid())
+  responseId   String
+  questionId   String
+  value        String       // JSON string or direct string
+  textValue    String?
+  numericValue Float?
+  createdAt    DateTime     @default(now())
+
+  response     Response     @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question     FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([responseId])
+  @@index([questionId])
+}
+
+model Webhook {
+  id            String            @id @default(uuid())
+  projectId     String
+  environmentId String
+  name          String
+  url           String
+  secret        String            // For HMAC SHA-256 signing
+  events        String            @default("[\"feedback.submitted\"]") // JSON array of subscribed events
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  project       Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment       @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  deliveries    WebhookDelivery[]
+
+  @@index([projectId, environmentId])
+}
+
+model WebhookDelivery {
+  id         String   @id @default(uuid())
+  webhookId  String
+  eventId    String?
+  eventType  String   // 'feedback.submitted', 'event.received', etc.
+  payload    String   // JSON string
+  statusCode Int?
+  durationMs Int?
+  error      String?
+  status     String   @default("pending") // 'success', 'failed', 'pending'
+  attempts   Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  webhook    Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, createdAt])
+}

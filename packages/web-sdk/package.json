@@ -1,0 +1,23 @@
+{
+  "name": "@feedbacklab/web-sdk",
+  "version": "1.0.0",
+  "description": "General-purpose FeedbackLab client SDK for web applications",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "unpkg": "dist/feedbacklab.global.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs,esm,iife --global-name FeedbackLabSDK --dts --clean",
+    "dev": "tsup src/index.ts --format cjs,esm,iife --global-name FeedbackLabSDK --watch"
+  },
+  "dependencies": {
+    "@feedbacklab/shared": "*"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.6",
+    "typescript": "^5.7.2"
+  }
+}
