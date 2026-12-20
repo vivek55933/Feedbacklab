@@ -620,6 +620,108 @@ export const ResponseIntelligence: React.FC<ResponseIntelligenceProps> = ({
             </div>
           </div>
 
+          {/* SECTION A2: Unified AI Conversational Follow-Up History */}
+          {data?.aiFollowUp?.enabled && (
+            <div className="bg-[#0d1322] border border-indigo-500/25 rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-400" />
+                  <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+                    AI Conversational Follow-Up
+                  </h2>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                    data.aiFollowUp.status === 'completed'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : data.aiFollowUp.status === 'skipped'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                      : data.aiFollowUp.status === 'awaiting_follow_up'
+                      ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                      : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                  }`}
+                >
+                  {data.aiFollowUp.status}
+                </span>
+              </div>
+
+              {data.aiFollowUp.analysis?.summary && (
+                <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-1">
+                  <div className="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">
+                    Enriched AI Summary
+                  </div>
+                  <p className="text-sm text-slate-100 leading-relaxed">
+                    {data.aiFollowUp.analysis.summary}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-2 text-[11px]">
+                    {data.aiFollowUp.analysis.category && (
+                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
+                        Category: <strong>{data.aiFollowUp.analysis.category}</strong>
+                      </span>
+                    )}
+                    {data.aiFollowUp.analysis.sentiment && (
+                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
+                        Sentiment: <strong>{data.aiFollowUp.analysis.sentiment}</strong>
+                      </span>
+                    )}
+                    {data.aiFollowUp.analysis.actionability && (
+                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
+                        Actionability: <strong>{data.aiFollowUp.analysis.actionability}</strong>
+                      </span>
+                    )}
+                    {typeof data.aiFollowUp.analysis.confidence === 'number' && (
+                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-indigo-300 font-mono">
+                        {Math.round(data.aiFollowUp.analysis.confidence * 100)}% conf.
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(data.aiFollowUp.questions || []).length > 0 ? (
+                <div className="space-y-3">
+                  {data.aiFollowUp.questions.map((fu: any, i: number) => (
+                    <div key={fu.id || i} className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase text-cyan-300 mb-1">
+                          ✨ AI Follow-Up Question #{i + 1}
+                        </div>
+                        <p className="text-sm text-white font-medium">{fu.question}</p>
+                        {fu.reason && (
+                          <p className="text-[11px] text-slate-400 mt-1">Why asked: {fu.reason}</p>
+                        )}
+                      </div>
+
+                      {fu.skipped ? (
+                        <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                          User skipped this follow-up question.
+                        </div>
+                      ) : fu.answer ? (
+                        <div className="bg-indigo-600/20 border border-indigo-500/30 rounded-lg px-3.5 py-2.5">
+                          <div className="text-[10px] font-bold uppercase text-indigo-300 mb-0.5">
+                            User Follow-Up Answer
+                          </div>
+                          <p className="text-sm text-slate-100">{fu.answer}</p>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-slate-400 italic">Awaiting user reply...</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : data.aiFollowUp.analysis?.error ? (
+                <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg p-3 font-mono">
+                  {data.aiFollowUp.analysis.error}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+                  No clarification follow-up was needed for this submission
+                  {data.aiFollowUp.analysis?.reason ? ` — ${data.aiFollowUp.analysis.reason}` : '.'}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* SECTION B: Session Telemetry Timeline */}
           <div className="bg-[#0d1322] border border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">

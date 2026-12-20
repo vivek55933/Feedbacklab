@@ -746,6 +746,64 @@ export const FormAnalytics: React.FC<FormAnalyticsProps> = ({
         )}
       </div>
 
+      {/* Section 4B: Unified AI Conversational Follow-Up Enrichment */}
+      {data?.aiFollowUp && (
+        <div className="p-6 rounded-2xl bg-[#0d1322] border border-slate-800 shadow-sm space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-indigo-400" />
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+                AI Follow-Up Enrichment
+              </h2>
+            </div>
+            <span className="text-[11px] font-mono text-slate-400">
+              {data.aiFollowUp.enrichmentRate}% enriched · {data.aiFollowUp.completionRate}% follow-up completion
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Clarification Needed</div>
+              <div className="text-lg font-extrabold text-white mt-0.5">{data.aiFollowUp.clarificationNeeded}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Follow-Ups Asked</div>
+              <div className="text-lg font-extrabold text-cyan-300 mt-0.5">{data.aiFollowUp.followUpsGenerated}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Answered</div>
+              <div className="text-lg font-extrabold text-emerald-400 mt-0.5">{data.aiFollowUp.completedFollowUps}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Skipped</div>
+              <div className="text-lg font-extrabold text-amber-400 mt-0.5">{data.aiFollowUp.skippedFollowUps}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Actionable (High)</div>
+              <div className="text-lg font-extrabold text-emerald-300 mt-0.5">{data.aiFollowUp.actionableBreakdown?.high ?? 0}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Non-Actionable (Low)</div>
+              <div className="text-lg font-extrabold text-rose-300 mt-0.5">{data.aiFollowUp.actionableBreakdown?.low ?? 0}</div>
+            </div>
+          </div>
+
+          {data.aiFollowUp.topClarificationTopics?.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold text-slate-400">Common Clarification Topics:</span>
+              {data.aiFollowUp.topClarificationTopics.map((t: any) => (
+                <span
+                  key={t.topic}
+                  className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 text-[11px] font-medium"
+                >
+                  {t.topic} ({t.count})
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Section 5: Recent Responses for this Form */}
       <div className="p-6 rounded-2xl bg-[#0d1322] border border-slate-800 shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">

@@ -12,6 +12,7 @@ import {
   Clock,
   CheckCircle2,
   ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 
 export const Overview: React.FC = () => {
@@ -222,6 +223,58 @@ export const Overview: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Unified AI Follow-Up Enrichment Summary */}
+      {data?.aiFollowUp && (
+        <div className="glass-panel rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-indigo-400" />
+              <span>AI Conversational Follow-Up Enrichment</span>
+            </h3>
+            <span className="text-[11px] font-mono text-slate-400">
+              Computed across all forms, ratings, NPS &amp; CSAT submissions
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Clarification Needed</div>
+              <div className="text-xl font-extrabold text-white mt-1">{data.aiFollowUp.clarificationNeeded}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Follow-Ups Completed</div>
+              <div className="text-xl font-extrabold text-emerald-400 mt-1">{data.aiFollowUp.completedFollowUps}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Skipped Follow-Ups</div>
+              <div className="text-xl font-extrabold text-amber-400 mt-1">{data.aiFollowUp.skippedFollowUps}</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Follow-Up Completion</div>
+              <div className="text-xl font-extrabold text-indigo-300 mt-1">{data.aiFollowUp.completionRate}%</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Enrichment Rate</div>
+              <div className="text-xl font-extrabold text-cyan-300 mt-1">{data.aiFollowUp.enrichmentRate}%</div>
+            </div>
+          </div>
+
+          {data.aiFollowUp.topClarificationTopics?.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[11px] font-semibold text-slate-400">Top Clarification Topics:</span>
+              {data.aiFollowUp.topClarificationTopics.map((t: any) => (
+                <span
+                  key={t.topic}
+                  className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 text-[11px] font-medium"
+                >
+                  {t.topic} ({t.count})
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Recent Responses List */}
       <div className="glass-panel rounded-2xl overflow-hidden">

@@ -367,5 +367,101 @@ export function getWidgetStyles(primaryColor = '#6366f1'): string {
       line-height: 1.4;
       max-width: 320px;
     }
+
+    /* Inline AI Conversational Follow-Up continuation inside existing widget */
+    .fl-ai-stage {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: flSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .fl-ai-context-chip {
+      font-size: 0.72rem;
+      color: var(--fl-text-muted);
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--fl-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fl-ai-bubble {
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      border-radius: 14px;
+      border-top-left-radius: 4px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .fl-ai-badge {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #a5b4fc;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .fl-ai-question-text {
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: var(--fl-text);
+      font-weight: 500;
+    }
+
+    .fl-ai-notice {
+      font-size: 0.76rem;
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .fl-ai-error {
+      font-size: 0.76rem;
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .fl-skip-btn {
+      background: transparent;
+      border: 1px solid var(--fl-border);
+      color: var(--fl-text-muted);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .fl-skip-btn:hover:not(:disabled) {
+      color: var(--fl-text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .fl-skip-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .fl-footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
   `;
 }

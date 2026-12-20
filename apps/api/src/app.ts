@@ -9,6 +9,7 @@ import webhooksRoutes from './routes/webhooks';
 import analyticsRoutes from './routes/analytics';
 import projectsRoutes from './routes/projects';
 import aiRoutes from './routes/ai';
+import conversationalFeedbackRoutes from './routes/conversationalFeedbackRoutes';
 import { errorHandler } from './middleware/errorHandler';
 
 export function createApp(): Express {
@@ -19,14 +20,17 @@ export function createApp(): Express {
     cors({
       origin: true, // Echo origin
       credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: [
         'Content-Type',
         'Authorization',
         'X-FeedbackLab-Key',
+        'X-FeedbackLab-Secret',
         'X-FeedbackLab-Origin',
         'X-FeedbackLab-Signature',
         'X-FeedbackLab-Event',
+        'X-Conversation-Token',
+        'X-FollowUp-Token',
       ],
     })
   );
@@ -54,6 +58,8 @@ export function createApp(): Express {
   app.use('/api/v1', analyticsRoutes);
   app.use('/api/v1', projectsRoutes);
   app.use('/api/v1/ai', aiRoutes);
+  app.use('/api/conversational-feedback', conversationalFeedbackRoutes);
+  app.use('/api/v1/conversational-feedback', conversationalFeedbackRoutes);
 
   // Global error handler
   app.use(errorHandler);

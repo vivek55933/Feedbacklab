@@ -36,6 +36,7 @@ model Project {
   forms          Form[]
   responses      Response[]
   webhooks       Webhook[]
+  conversations  FeedbackConversation[]
 
   @@unique([organizationId, slug])
 }
@@ -57,6 +58,7 @@ model Environment {
   forms          Form[]
   responses      Response[]
   webhooks       Webhook[]
+  conversations  FeedbackConversation[]
 
   @@unique([projectId, slug])
 }
@@ -111,6 +113,7 @@ model User {
   sessions       Session[]
   events         Event[]
   responses      Response[]
+  conversations  FeedbackConversation[]
 
   @@unique([projectId, environmentId, anonymousId])
   @@index([projectId, environmentId, externalUserId])
@@ -149,6 +152,7 @@ model Session {
   user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   events         Event[]
   responses      Response[]
+  conversations  FeedbackConversation[]
 
   @@index([projectId, environmentId])
   @@index([anonymousId])
@@ -195,6 +199,7 @@ model Form {
   environment   Environment     @relation(fields: [environmentId], references: [id], onDelete: Cascade)
   questions     FormQuestion[]
   responses     Response[]
+  conversations FeedbackConversation[]
 
   @@unique([projectId, environmentId, slug])
   @@index([shareId])
@@ -231,11 +236,14 @@ model Response {
   context       String           @default("{}") // JSON context payload (page, plan, metadata)
   sentiment     String?          // 'positive', 'neutral', 'negative'
   score         Float?
-  reviewStatus  String           @default("unreviewed") // 'unreviewed', 'triaged', 'flagged', 'archived'
-  aiAnalysis    String?          // JSON string containing AI extracted themes, sentiment index, action, confidence
-  isComplete    Boolean          @default(true)
-  submittedAt   DateTime         @default(now())
-  createdAt     DateTime         @default(now())
+  reviewStatus          String           @default("unreviewed") // 'unreviewed', 'triaged', 'flagged', 'archived'
+  aiAnalysis            String?          // JSON string containing AI extracted themes, sentiment index, action, confidence
+  aiFollowUp            String?          // JSON string containing AI conversational follow-up state, Q&A, and enriched analysis
+  aiFollowUpStatus      String?          // 'none', 'awaiting_follow_up', 'completed', 'skipped', 'failed'
+  aiFollowUpTriggered   Boolean          @default(false)
+  isComplete            Boolean          @default(true)
+  submittedAt           DateTime         @default(now())
+  createdAt             DateTime         @default(now())
 
   form          Form             @relation(fields: [formId], references: [id], onDelete: Cascade)
   project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -245,6 +253,7 @@ model Response {
   answers       ResponseAnswer[]
 
   @@index([projectId, environmentId, submittedAt])
+  @@index([projectId, environmentId, aiFollowUpStatus])
   @@index([formId])
   @@index([sessionId])
 }
@@ -300,4 +309,72 @@ model WebhookDelivery {
   webhook    Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
 
   @@index([webhookId, createdAt])
+}
+
+model FeedbackConversation {
+  id                String             @id @default(uuid())
+  projectId         String
+  environmentId     String
+  formId            String?
+  responseId        String?
+  userId            String?
+  externalUserId    String?
+  anonymousId       String?
+  sessionId         String?
+  campaignId        String
+  campaignTitle     String?
+  origin            String?
+  context           String             @default("{}") // JSON string
+  conversationToken String             @unique
+  idempotencyKey    String?            @unique
+
+  originalQuestion  String
+  originalResponse  String
+
+  maxFollowUps      Int                @default(1)
+  needsFollowUp     Boolean            @default(false)
+
+  aiReason          String?
+  aiCategory        String?
+  aiSentiment       String?            // 'Positive', 'Neutral', 'Negative', 'Mixed'
+  aiActionability   String?            // 'High', 'Medium', 'Low'
+  aiConfidence      Float?             // 0.0 - 1.0
+  aiSummary         String?
+  aiProvider        String?            // 'gemini', 'openai'
+  aiModel           String?
+  aiError           String?
+
+  status            String             @default("analyzing") // 'analyzing', 'awaiting_follow_up', 'completed', 'skipped', 'failed'
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  completedAt       DateTime?
+
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment       Environment        @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  form              Form?              @relation(fields: [formId], references: [id], onDelete: SetNull)
+  user              User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  session           Session?           @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  followUps         FeedbackFollowUp[]
+
+  @@index([projectId, environmentId, createdAt])
+  @@index([projectId, campaignId])
+  @@index([projectId, status])
+  @@index([projectId, aiCategory])
+  @@index([projectId, aiSentiment])
+}
+
+model FeedbackFollowUp {
+  id             String               @id @default(uuid())
+  conversationId String
+  sequenceNumber Int                  @default(1)
+  question       String
+  answer         String?
+  reason         String?
+  skipped        Boolean              @default(false)
+  generatedAt    DateTime             @default(now())
+  answeredAt     DateTime?
+
+  conversation   FeedbackConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, sequenceNumber])
 }

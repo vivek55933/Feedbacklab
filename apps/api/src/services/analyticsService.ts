@@ -1,4 +1,106 @@
 import { prisma } from '../db';
+import { publicFollowUpPayload } from './aiFollowUpEngine';
+import { AiFollowUpAnalyticsSummary } from '@feedbacklab/shared';
+
+function computeAiFollowUpAnalytics(
+  responses: Array<{
+    aiFollowUp?: string | null;
+    aiFollowUpStatus?: string | null;
+    aiFollowUpTriggered?: boolean;
+    sentiment?: string | null;
+  }>
+): AiFollowUpAnalyticsSummary {
+  const totalSubmissions = responses.length;
+  let clarificationNeeded = 0;
+  let followUpsGenerated = 0;
+  let completedFollowUps = 0;
+  let skippedFollowUps = 0;
+  let awaitingFollowUps = 0;
+  let failedFollowUps = 0;
+
+  const topicMap = new Map<string, number>();
+  const sentimentMap = new Map<string, number>();
+  const actionableBreakdown = { high: 0, medium: 0, low: 0, unknown: 0 };
+
+  for (const r of responses) {
+    let parsed: any = null;
+    try {
+      if (r.aiFollowUp) parsed = JSON.parse(r.aiFollowUp);
+    } catch {}
+
+    const status = r.aiFollowUpStatus || parsed?.status || 'none';
+    const triggered = Boolean(r.aiFollowUpTriggered || parsed?.triggered);
+    const questions = Array.isArray(parsed?.questions) ? parsed.questions : [];
+    const hasAnswered = questions.some((q: any) => !q.skipped && q.answer && String(q.answer).trim().length > 0);
+
+    if (triggered || questions.length > 0) {
+      clarificationNeeded++;
+      followUpsGenerated += Math.max(questions.length, 1);
+    }
+
+    if (status === 'completed' && (hasAnswered || triggered)) completedFollowUps++;
+    else if (status === 'skipped') skippedFollowUps++;
+    else if (status === 'awaiting_follow_up') awaitingFollowUps++;
+    else if (status === 'failed') failedFollowUps++;
+
+    const category = parsed?.analysis?.category;
+    if (category && triggered) {
+      topicMap.set(category, (topicMap.get(category) || 0) + 1);
+    }
+
+    const sentimentLabel =
+      parsed?.analysis?.sentiment ||
+      (r.sentiment === 'positive'
+        ? 'Positive'
+        : r.sentiment === 'negative'
+        ? 'Negative'
+        : r.sentiment === 'neutral'
+        ? 'Neutral'
+        : null);
+    if (sentimentLabel) {
+      sentimentMap.set(sentimentLabel, (sentimentMap.get(sentimentLabel) || 0) + 1);
+    }
+
+    const act = String(parsed?.analysis?.actionability || '').toLowerCase();
+    if (act === 'high') actionableBreakdown.high++;
+    else if (act === 'medium') actionableBreakdown.medium++;
+    else if (act === 'low') actionableBreakdown.low++;
+    else actionableBreakdown.unknown++;
+  }
+
+  const completionRate =
+    clarificationNeeded > 0 ? Math.round((completedFollowUps / clarificationNeeded) * 1000) / 10 : 0;
+  const enrichmentRate =
+    totalSubmissions > 0 ? Math.round((completedFollowUps / totalSubmissions) * 1000) / 10 : 0;
+
+  const topClarificationTopics = Array.from(topicMap.entries())
+    .map(([topic, count]) => ({ topic, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  const sentimentDistribution = Array.from(sentimentMap.entries())
+    .map(([name, count]) => ({
+      name,
+      count,
+      percentage: totalSubmissions > 0 ? Math.round((count / totalSubmissions) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  return {
+    totalSubmissions,
+    clarificationNeeded,
+    followUpsGenerated,
+    completedFollowUps,
+    skippedFollowUps,
+    awaitingFollowUps,
+    failedFollowUps,
+    completionRate,
+    enrichmentRate,
+    topClarificationTopics,
+    sentimentDistribution,
+    actionableBreakdown,
+  };
+}
 
 export class AnalyticsService {
   /**
@@ -67,7 +169,13 @@ export class AnalyticsService {
       }),
       prisma.response.findMany({
         where: responseWhere,
-        select: { submittedAt: true },
+        select: {
+          submittedAt: true,
+          aiFollowUp: true,
+          aiFollowUpStatus: true,
+          aiFollowUpTriggered: true,
+          sentiment: true,
+        },
       }),
     ]);
 
@@ -116,6 +224,7 @@ export class AnalyticsService {
     }
 
     const timeline = Object.values(dateMap);
+    const aiFollowUp = computeAiFollowUpAnalytics(timeSeriesResponses);
 
     return {
       totalResponses,
@@ -131,6 +240,7 @@ export class AnalyticsService {
         passives,
         detractors,
       },
+      aiFollowUp,
       timeline,
       recentResponses: recentResponses.map((r) => ({
         id: r.id,
@@ -140,6 +250,8 @@ export class AnalyticsService {
         submittedAt: r.submittedAt,
         sentiment: r.sentiment,
         score: r.score,
+        aiFollowUpStatus: r.aiFollowUpStatus || 'none',
+        aiFollowUpTriggered: Boolean(r.aiFollowUpTriggered),
         answersCount: r.answers.length,
       })),
     };
@@ -498,6 +610,7 @@ export class AnalyticsService {
       ],
       questionsAnalytics,
       aiInsights: parsedAiInsights,
+      aiFollowUp: computeAiFollowUpAnalytics(responses),
       recentResponses: responses.slice(0, 15).map((r) => ({
         id: r.id,
         user: r.user ? r.user.externalUserId || r.user.anonymousId : 'anonymous',
@@ -505,6 +618,8 @@ export class AnalyticsService {
         score: r.score,
         sentiment: r.sentiment,
         reviewStatus: r.reviewStatus,
+        aiFollowUpStatus: r.aiFollowUpStatus || 'none',
+        aiFollowUpTriggered: Boolean(r.aiFollowUpTriggered),
         submittedAt: r.submittedAt,
         answersCount: r.answers.length,
       })),
@@ -617,6 +732,13 @@ export class AnalyticsService {
       }
     } catch {}
 
+    let parsedAiFollowUp = null;
+    try {
+      if (response.aiFollowUp) {
+        parsedAiFollowUp = publicFollowUpPayload(JSON.parse(response.aiFollowUp));
+      }
+    } catch {}
+
     let parsedContext = {};
     try {
       parsedContext = JSON.parse(response.context || '{}');
@@ -698,6 +820,9 @@ export class AnalyticsService {
         },
       },
       aiAnalysis: parsedAiAnalysis,
+      aiFollowUpStatus: response.aiFollowUpStatus || 'none',
+      aiFollowUpTriggered: Boolean(response.aiFollowUpTriggered),
+      aiFollowUp: parsedAiFollowUp,
       sessionEvents: sessionEvents.map((e) => {
         let p = {};
         try {

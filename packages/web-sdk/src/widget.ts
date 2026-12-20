@@ -1,6 +1,20 @@
-import type { FormDto, FormQuestionDto } from '@feedbacklab/shared';
+import type { FormDto, FormQuestionDto, FormContext } from './types';
 import { getWidgetStyles } from './style';
-import type { FormContext } from './types';
+
+
+export interface WidgetSubmitOutcome {
+  ok: boolean;
+  responseId?: string;
+  followUpToken?: string;
+  followUpQuestion?: string | null;
+  aiStatus?: string;
+  aiWarning?: string | null;
+}
+
+export interface WidgetFollowUpHandlers {
+  onAnswerFollowUp?: (responseId: string, followUpToken: string, answer: string) => Promise<{ ok: boolean; error?: string }>;
+  onSkipFollowUp?: (responseId: string, followUpToken: string) => Promise<{ ok: boolean; error?: string }>;
+}
 
 export class WidgetRenderer {
   private container: HTMLDivElement | null = null;
@@ -8,15 +22,17 @@ export class WidgetRenderer {
   private form: FormDto | null = null;
   private context: FormContext = {};
   private answers: Map<string, string | number | boolean | string[]> = new Map();
-  private onSubmitCallback: ((answers: { questionId: string; value: string | number | boolean | string[] }[], context: FormContext) => Promise<boolean>) | null = null;
+  private onSubmitCallback: ((answers: { questionId: string; value: string | number | boolean | string[] }[], context: FormContext) => Promise<boolean | WidgetSubmitOutcome>) | null = null;
+  private followUpHandlers: WidgetFollowUpHandlers = {};
   private onCloseCallback: (() => void) | null = null;
   private autoCloseTimer: any = null;
 
   public render(
     form: FormDto,
     context: FormContext,
-    onSubmit: (answers: { questionId: string; value: string | number | boolean | string[] }[], context: FormContext) => Promise<boolean>,
-    onClose: () => void
+    onSubmit: (answers: { questionId: string; value: string | number | boolean | string[] }[], context: FormContext) => Promise<boolean | WidgetSubmitOutcome>,
+    onClose: () => void,
+    followUpHandlers?: WidgetFollowUpHandlers
   ): void {
     this.close(); // Clean up existing if any
 
@@ -24,6 +40,7 @@ export class WidgetRenderer {
     this.context = context;
     this.answers.clear();
     this.onSubmitCallback = onSubmit;
+    this.followUpHandlers = followUpHandlers || {};
     this.onCloseCallback = onClose;
 
     if (typeof document === 'undefined') return;
@@ -333,7 +350,7 @@ export class WidgetRenderer {
     const submitBtn = wrapper.querySelector('#fl-submit-action') as HTMLButtonElement;
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting...';
+      submitBtn.textContent = this.form.settings?.aiFollowUpEnabled ? 'Analyzing...' : 'Submitting...';
     }
 
     const payload = Array.from(this.answers.entries()).map(([questionId, value]) => ({
@@ -342,9 +359,22 @@ export class WidgetRenderer {
     }));
 
     try {
-      const success = await this.onSubmitCallback(payload, this.context);
-      if (success) {
-        this.showThankYou(wrapper);
+      const res = await this.onSubmitCallback(payload, this.context);
+      const outcome: WidgetSubmitOutcome = typeof res === 'boolean' ? { ok: res } : res;
+
+      if (outcome.ok) {
+        if (outcome.followUpQuestion && outcome.responseId && outcome.followUpToken) {
+          this.showFollowUpStage(wrapper, outcome.responseId, outcome.followUpToken, outcome.followUpQuestion);
+        } else {
+          this.showThankYou(
+            wrapper,
+            outcome.aiStatus === 'not_configured'
+              ? 'Your feedback was saved. (Note: AI follow-up is not configured on the server.)'
+              : outcome.aiStatus === 'unavailable'
+              ? 'Your feedback was saved safely. AI follow-up was temporarily unavailable.'
+              : undefined
+          );
+        }
       } else {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -359,9 +389,124 @@ export class WidgetRenderer {
     }
   }
 
-  private showThankYou(wrapper: HTMLElement): void {
+  private showFollowUpStage(
+    wrapper: HTMLElement,
+    responseId: string,
+    followUpToken: string,
+    followUpQuestion: string
+  ): void {
+    const showBranding = this.form?.settings?.showBranding !== false;
+    const formName = this.form?.name || 'Feedback';
+
+    wrapper.innerHTML = `
+      <div class="fl-header">
+        <div>
+          <h3 class="fl-title">${this.escapeHtml(formName)}</h3>
+          <p class="fl-desc">One quick follow-up to help us understand better</p>
+        </div>
+        <button class="fl-close-btn" id="fl-close-action" aria-label="Close">&times;</button>
+      </div>
+      <div class="fl-ai-stage">
+        <div class="fl-ai-context-chip">
+          <span>✓</span>
+          <span>Your response has been saved — feel free to add detail or skip.</span>
+        </div>
+        <div class="fl-ai-bubble">
+          <span class="fl-ai-badge">✨ Quick Follow-Up</span>
+          <div class="fl-ai-question-text">${this.escapeHtml(followUpQuestion)}</div>
+        </div>
+        <textarea
+          class="fl-textarea"
+          id="fl-followup-input"
+          rows="3"
+          maxlength="2000"
+          placeholder="Type your answer..."
+        ></textarea>
+        <div class="fl-ai-error" id="fl-followup-error" style="display:none;"></div>
+      </div>
+      <div class="fl-footer">
+        ${
+          showBranding
+            ? `<a href="https://feedbacklab.dev" target="_blank" class="fl-branding" rel="noopener">Powered by <strong>Encatch</strong></a>`
+            : `<span></span>`
+        }
+        <div class="fl-footer-actions">
+          <button class="fl-skip-btn" id="fl-skip-action" type="button">Skip</button>
+          <button class="fl-submit-btn" id="fl-followup-submit" type="button">Send Answer</button>
+        </div>
+      </div>
+    `;
+
+    wrapper.querySelector('#fl-close-action')?.addEventListener('click', () => this.close());
+
+    const inputEl = wrapper.querySelector('#fl-followup-input') as HTMLTextAreaElement | null;
+    const errEl = wrapper.querySelector('#fl-followup-error') as HTMLElement | null;
+    const skipBtn = wrapper.querySelector('#fl-skip-action') as HTMLButtonElement | null;
+    const sendBtn = wrapper.querySelector('#fl-followup-submit') as HTMLButtonElement | null;
+
+    setTimeout(() => inputEl?.focus(), 60);
+
+    const setBusy = (busy: boolean, label?: string) => {
+      if (inputEl) inputEl.disabled = busy;
+      if (skipBtn) skipBtn.disabled = busy;
+      if (sendBtn) {
+        sendBtn.disabled = busy;
+        sendBtn.textContent = label || (busy ? 'Sending...' : 'Send Answer');
+      }
+    };
+
+    const showErr = (msg: string) => {
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.style.display = 'block';
+      }
+    };
+
+    inputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendBtn?.click();
+      }
+    });
+
+    sendBtn?.addEventListener('click', async () => {
+      const answer = inputEl?.value.trim() || '';
+      if (!answer) {
+        showErr('Please enter your answer, or click Skip.');
+        return;
+      }
+      if (errEl) errEl.style.display = 'none';
+      setBusy(true, 'Recording...');
+
+      if (!this.followUpHandlers.onAnswerFollowUp) {
+        this.showThankYou(wrapper);
+        return;
+      }
+
+      const result = await this.followUpHandlers.onAnswerFollowUp(responseId, followUpToken, answer);
+      if (result.ok) {
+        this.showThankYou(wrapper, 'Thank you! Your detailed feedback has been recorded.');
+      } else {
+        setBusy(false, 'Retry Send');
+        showErr(result.error || 'Could not save your answer. Please retry or click Skip.');
+      }
+    });
+
+    skipBtn?.addEventListener('click', async () => {
+      if (errEl) errEl.style.display = 'none';
+      setBusy(true, 'Skipping...');
+
+      if (this.followUpHandlers.onSkipFollowUp) {
+        await this.followUpHandlers.onSkipFollowUp(responseId, followUpToken);
+      }
+      this.showThankYou(wrapper, 'Thank you! Your original feedback has been saved.');
+    });
+  }
+
+  private showThankYou(wrapper: HTMLElement, customMessage?: string): void {
     const title = this.form?.settings?.thankYouTitle || 'Thank You!';
     const message =
+      customMessage ||
       this.form?.settings?.thankYouMessage ||
       'Your feedback has been received and helps us improve the experience.';
 

@@ -5,6 +5,8 @@ import { rateLimiter } from '../middleware/rateLimit';
 import { WebhookService } from '../services/webhookService';
 import { AnalyticsService } from '../services/analyticsService';
 import { AiAnalysisService } from '../services/aiAnalysisService';
+import { AiFollowUpEngine, StructuredAnswerContext, publicFollowUpPayload } from '../services/aiFollowUpEngine';
+import { AiServiceError } from '../services/conversationalAiService';
 import { ErrorCodes, WebhookEvents } from '@feedbacklab/shared';
 
 const router = Router();
@@ -145,6 +147,7 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
   });
 
   // Create Response Answers
+  const structuredAnswers: StructuredAnswerContext[] = [];
   for (const a of answers) {
     let textVal: string | null = null;
     let numVal: number | null = null;
@@ -169,6 +172,20 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
         numericValue: numVal,
       },
     });
+
+    const q = resolvedForm.questions.find((question: any) => question.id === a.questionId);
+    let opts: string[] = [];
+    try {
+      opts = typeof q?.options === 'string' ? JSON.parse(q.options) : q?.options || [];
+    } catch {}
+    structuredAnswers.push({
+      questionId: a.questionId,
+      questionType: q?.type || 'text',
+      questionTitle: q?.title || 'Question',
+      options: opts,
+      value: a.value,
+      numericValue: numVal,
+    });
   }
 
   // Track feedback_submitted event
@@ -190,23 +207,91 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
     },
   });
 
-  // Automatically trigger background AI analysis for text/context if present
-  AiAnalysisService.analyzeResponse(responseRecord.id).catch((err) => {
-    console.warn('Async AI analysis encountered error:', err?.message);
+  // Centralized Context-Aware AI Follow-Up Engine (runs automatically when enabled on campaign settings)
+  let parsedFormSettings: any = {};
+  try {
+    parsedFormSettings =
+      typeof resolvedForm.settings === 'string'
+        ? JSON.parse(resolvedForm.settings || '{}')
+        : resolvedForm.settings || {};
+  } catch {}
+
+  const parsedContext = typeof context === 'object' && context !== null ? context : {};
+
+  const followUpDecision = await AiFollowUpEngine.evaluateSubmission({
+    projectId,
+    environmentId,
+    formId: resolvedForm.id,
+    formSlug: resolvedForm.slug,
+    formName: resolvedForm.name,
+    formDescription: resolvedForm.description,
+    campaignSettings: {
+      aiFollowUpEnabled: Boolean(parsedFormSettings.aiFollowUpEnabled),
+      aiMaxFollowUps: parsedFormSettings.aiMaxFollowUps,
+      aiFollowUpBehavior: parsedFormSettings.aiFollowUpBehavior,
+      aiLanguage: parsedFormSettings.aiLanguage,
+      aiObjective: parsedFormSettings.aiObjective,
+    },
+    sessionId: sessionId || null,
+    userId: internalUserId,
+    origin,
+    context: parsedContext,
+    answers: structuredAnswers,
+    calculatedScore,
+    calculatedSentiment,
   });
 
-  // Dispatch Webhook
-  WebhookService.dispatch(projectId, environmentId, WebhookEvents.FEEDBACK_SUBMITTED, {
-    responseId: responseRecord.id,
-    formId: resolvedForm.id,
-    formName: resolvedForm.name,
-    source,
-    context,
-    sentiment: calculatedSentiment,
-    score: calculatedScore,
-    answers,
-    submittedAt: responseRecord.submittedAt,
+  const isAwaitingFollowUp = followUpDecision.shouldAwaitFollowUp;
+
+  // Persist AI follow-up state directly on the unified Response record
+  await prisma.response.update({
+    where: { id: responseRecord.id },
+    data: {
+      aiFollowUp: JSON.stringify(followUpDecision.state),
+      aiFollowUpStatus: followUpDecision.state.status,
+      aiFollowUpTriggered: followUpDecision.state.triggered,
+      isComplete: !isAwaitingFollowUp,
+    },
   });
+
+  if (isAwaitingFollowUp) {
+    prisma.event
+      .create({
+        data: {
+          projectId,
+          environmentId,
+          sessionId: sessionId || null,
+          userId: internalUserId,
+          eventName: 'feedback_followup_generated',
+          properties: JSON.stringify({
+            formId: resolvedForm.id,
+            responseId: responseRecord.id,
+            category: followUpDecision.state.analysis.category,
+            sentiment: followUpDecision.state.analysis.sentiment,
+          }),
+          origin,
+        },
+      })
+      .catch(() => {});
+  } else {
+    // No follow-up needed: run existing background AI analysis & webhook immediately
+    AiAnalysisService.analyzeResponse(responseRecord.id).catch((err) => {
+      console.warn('Async AI analysis encountered error:', err?.message);
+    });
+
+    WebhookService.dispatch(projectId, environmentId, WebhookEvents.FEEDBACK_SUBMITTED, {
+      responseId: responseRecord.id,
+      formId: resolvedForm.id,
+      formName: resolvedForm.name,
+      source,
+      context,
+      sentiment: calculatedSentiment,
+      score: calculatedScore,
+      answers,
+      aiFollowUp: publicFollowUpPayload(followUpDecision.state),
+      submittedAt: responseRecord.submittedAt,
+    });
+  }
 
   res.status(201).json({
     success: true,
@@ -214,9 +299,131 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
       responseId: responseRecord.id,
       formId: resolvedForm.id,
       submittedAt: responseRecord.submittedAt.toISOString(),
-      isComplete: true,
+      isComplete: !isAwaitingFollowUp,
+      ...(followUpDecision.followUpToken ? { followUpToken: followUpDecision.followUpToken } : {}),
+      aiFollowUp: publicFollowUpPayload(followUpDecision.state),
     },
   });
+});
+
+/**
+ * POST /api/v1/responses/:responseId/follow-up
+ * Submits the user's answer to an AI-generated follow-up question right onto the existing Response record.
+ */
+router.post('/responses/:responseId/follow-up', rateLimiter, async (req: Request, res: Response) => {
+  const responseId = req.params.responseId as string;
+  const followUpToken =
+    (typeof req.body?.followUpToken === 'string' && req.body.followUpToken.trim()) ||
+    (typeof req.headers['x-followup-token'] === 'string' && req.headers['x-followup-token'].trim()) ||
+    '';
+  const answer = typeof req.body?.answer === 'string' ? req.body.answer : '';
+
+  if (!followUpToken) {
+    res.status(400).json({
+      success: false,
+      error: { code: ErrorCodes.INVALID_REQUEST, message: 'followUpToken is required.' },
+    });
+    return;
+  }
+
+  let scopedProjectId: string | undefined;
+  const publishableKey =
+    (typeof req.body?.publishableKey === 'string' && req.body.publishableKey.trim()) ||
+    (typeof req.headers['x-feedbacklab-key'] === 'string' && req.headers['x-feedbacklab-key'].trim()) ||
+    '';
+  if (publishableKey) {
+    const origin =
+      (req.headers['x-feedbacklab-origin'] as string) ||
+      (req.headers['origin'] as string) ||
+      'http://localhost';
+    const authResult = await validateSdkKeyAndOrigin(publishableKey, origin);
+    if (!authResult.valid || !authResult.context) {
+      res.status(authResult.error?.code === ErrorCodes.SDK_ORIGIN_NOT_ALLOWED ? 403 : 401).json({
+        success: false,
+        error: authResult.error,
+      });
+      return;
+    }
+    scopedProjectId = authResult.context.projectId;
+  }
+
+  try {
+    const result = await AiFollowUpEngine.submitFollowUpAnswer({
+      responseId,
+      followUpToken,
+      answer,
+      projectId: scopedProjectId,
+    });
+    res.json({ success: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof AiServiceError ? err.statusCode : 500;
+    res.status(status).json({
+      success: false,
+      error: {
+        code: err?.code || ErrorCodes.INTERNAL_ERROR,
+        message: err?.message || 'Failed to save follow-up answer.',
+      },
+    });
+  }
+});
+
+/**
+ * POST /api/v1/responses/:responseId/follow-up/skip
+ * Marks the follow-up question as skipped while preserving the original feedback submission.
+ */
+router.post('/responses/:responseId/follow-up/skip', rateLimiter, async (req: Request, res: Response) => {
+  const responseId = req.params.responseId as string;
+  const followUpToken =
+    (typeof req.body?.followUpToken === 'string' && req.body.followUpToken.trim()) ||
+    (typeof req.headers['x-followup-token'] === 'string' && req.headers['x-followup-token'].trim()) ||
+    '';
+
+  if (!followUpToken) {
+    res.status(400).json({
+      success: false,
+      error: { code: ErrorCodes.INVALID_REQUEST, message: 'followUpToken is required.' },
+    });
+    return;
+  }
+
+  let scopedProjectId: string | undefined;
+  const publishableKey =
+    (typeof req.body?.publishableKey === 'string' && req.body.publishableKey.trim()) ||
+    (typeof req.headers['x-feedbacklab-key'] === 'string' && req.headers['x-feedbacklab-key'].trim()) ||
+    '';
+  if (publishableKey) {
+    const origin =
+      (req.headers['x-feedbacklab-origin'] as string) ||
+      (req.headers['origin'] as string) ||
+      'http://localhost';
+    const authResult = await validateSdkKeyAndOrigin(publishableKey, origin);
+    if (!authResult.valid || !authResult.context) {
+      res.status(authResult.error?.code === ErrorCodes.SDK_ORIGIN_NOT_ALLOWED ? 403 : 401).json({
+        success: false,
+        error: authResult.error,
+      });
+      return;
+    }
+    scopedProjectId = authResult.context.projectId;
+  }
+
+  try {
+    const result = await AiFollowUpEngine.skipFollowUp({
+      responseId,
+      followUpToken,
+      projectId: scopedProjectId,
+    });
+    res.json({ success: true, data: result });
+  } catch (err: any) {
+    const status = err instanceof AiServiceError ? err.statusCode : 500;
+    res.status(status).json({
+      success: false,
+      error: {
+        code: err?.code || ErrorCodes.INTERNAL_ERROR,
+        message: err?.message || 'Failed to skip follow-up.',
+      },
+    });
+  }
 });
 
 /**
@@ -225,7 +432,7 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
  */
 router.get('/projects/:projectId/responses', async (req: Request, res: Response) => {
   const { projectId } = req.params;
-  const { environmentId, formId, source, reviewStatus, limit = '50' } = req.query;
+  const { environmentId, formId, source, reviewStatus, followUpStatus, limit = '50' } = req.query;
 
   const take = Math.min(parseInt(limit as string, 10) || 50, 100);
 
@@ -234,6 +441,13 @@ router.get('/projects/:projectId/responses', async (req: Request, res: Response)
   if (formId) where.formId = formId as string;
   if (source && source !== 'all') where.source = source as string;
   if (reviewStatus) where.reviewStatus = reviewStatus as string;
+  if (followUpStatus && followUpStatus !== 'all') {
+    if (followUpStatus === 'triggered') {
+      where.aiFollowUpTriggered = true;
+    } else {
+      where.aiFollowUpStatus = followUpStatus as string;
+    }
+  }
 
   const responses = await prisma.response.findMany({
     where,
@@ -257,6 +471,12 @@ router.get('/projects/:projectId/responses', async (req: Request, res: Response)
     try {
       parsedContext = JSON.parse(r.context);
     } catch {}
+    let parsedFollowUp = null;
+    try {
+      if (r.aiFollowUp) {
+        parsedFollowUp = publicFollowUpPayload(JSON.parse(r.aiFollowUp));
+      }
+    } catch {}
 
     return {
       id: r.id,
@@ -271,6 +491,9 @@ router.get('/projects/:projectId/responses', async (req: Request, res: Response)
       sentiment: r.sentiment,
       score: r.score,
       reviewStatus: r.reviewStatus || 'unreviewed',
+      aiFollowUpStatus: r.aiFollowUpStatus || 'none',
+      aiFollowUpTriggered: Boolean(r.aiFollowUpTriggered),
+      aiFollowUp: parsedFollowUp,
       context: parsedContext,
       submittedAt: r.submittedAt,
       answers: r.answers.map((a) => ({

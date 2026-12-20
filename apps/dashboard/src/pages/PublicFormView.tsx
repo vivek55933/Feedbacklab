@@ -20,6 +20,17 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitted, setSubmitted] = useState<boolean>(false);
+  const [completionNote, setCompletionNote] = useState<string | null>(null);
+
+  // Inline AI Follow-Up stage state
+  const [followUpState, setFollowUpState] = useState<{
+    responseId: string;
+    followUpToken: string;
+    question: string;
+  } | null>(null);
+  const [followUpAnswer, setFollowUpAnswer] = useState<string>('');
+  const [followUpBusy, setFollowUpBusy] = useState<boolean>(false);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadPublicForm = async () => {
@@ -81,7 +92,7 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
         value,
       }));
 
-      await api.submitResponse({
+      const result = await api.submitResponse({
         shareId: form.shareId || shareId,
         source: 'public_link',
         origin: window.location.origin,
@@ -92,11 +103,66 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
         },
       });
 
-      setSubmitted(true);
+      const aiFu = result?.aiFollowUp;
+      if (aiFu?.status === 'awaiting_follow_up' && aiFu?.followUpQuestion && result?.followUpToken) {
+        setFollowUpState({
+          responseId: result.responseId,
+          followUpToken: result.followUpToken,
+          question: aiFu.followUpQuestion,
+        });
+      } else {
+        if (aiFu?.aiStatus === 'not_configured') {
+          setCompletionNote('Your feedback was saved. (AI follow-up is not configured on the server.)');
+        } else if (aiFu?.aiStatus === 'unavailable') {
+          setCompletionNote('Your feedback was saved safely. AI follow-up was temporarily unavailable.');
+        }
+        setSubmitted(true);
+      }
     } catch (err: any) {
       alert(`Submission error: ${err.message}`);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleFollowUpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!followUpState) return;
+    if (!followUpAnswer.trim()) {
+      setFollowUpError('Please enter your answer, or click Skip.');
+      return;
+    }
+    try {
+      setFollowUpBusy(true);
+      setFollowUpError(null);
+      await api.submitResponseFollowUp(followUpState.responseId, {
+        followUpToken: followUpState.followUpToken,
+        answer: followUpAnswer.trim(),
+      });
+      setCompletionNote('Thank you! Your detailed feedback has been recorded.');
+      setFollowUpState(null);
+      setSubmitted(true);
+    } catch (err: any) {
+      setFollowUpError(err.message || 'Unable to save your answer. Please retry or click Skip.');
+    } finally {
+      setFollowUpBusy(false);
+    }
+  };
+
+  const handleFollowUpSkip = async () => {
+    if (!followUpState) return;
+    try {
+      setFollowUpBusy(true);
+      await api.skipResponseFollowUp(followUpState.responseId, {
+        followUpToken: followUpState.followUpToken,
+      });
+      setCompletionNote('Thank you! Your original feedback has been saved.');
+      setFollowUpState(null);
+      setSubmitted(true);
+    } catch (err: any) {
+      setFollowUpError(err.message || 'Could not skip follow-up right now.');
+    } finally {
+      setFollowUpBusy(false);
     }
   };
 
@@ -134,11 +200,76 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
             {form.settings?.thankYouTitle || 'Thank You!'}
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            {form.settings?.thankYouMessage || 'Your feedback has been received and directly helps improve the product.'}
+            {completionNote ||
+              form.settings?.thankYouMessage ||
+              'Your feedback has been received and directly helps improve the product.'}
           </p>
           <div className="pt-4 border-t border-slate-800 text-xs text-slate-500 flex items-center justify-center gap-1">
             <span>Powered by</span>
             <strong className="text-slate-300">FeedbackLab</strong>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (followUpState) {
+    return (
+      <div className="min-h-screen bg-[#090d16] flex flex-col justify-between py-12 px-4">
+        <div className="max-w-xl w-full mx-auto">
+          <div className="glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-2xl animate-fadeIn">
+            <div className="p-6 border-b border-slate-800/80 bg-slate-950/60">
+              <h1 className="text-xl font-bold text-white">{form.name}</h1>
+              <p className="text-xs text-slate-400 mt-1">
+                One quick optional follow-up to help us understand better
+              </p>
+            </div>
+            <form onSubmit={handleFollowUpSubmit} className="p-6 space-y-5">
+              <div className="flex items-center gap-2 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3.5 py-2.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Your initial response has been saved. Add a bit more context or skip.</span>
+              </div>
+
+              <div className="bg-indigo-950/40 border border-indigo-500/30 rounded-2xl rounded-tl-sm p-4 space-y-2">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                  <Sparkles className="w-3 h-3" /> Quick Follow-Up
+                </span>
+                <p className="text-base font-medium text-white leading-relaxed">{followUpState.question}</p>
+              </div>
+
+              <textarea
+                value={followUpAnswer}
+                onChange={(e) => {
+                  setFollowUpAnswer(e.target.value);
+                  setFollowUpError(null);
+                }}
+                rows={4}
+                maxLength={2000}
+                disabled={followUpBusy}
+                placeholder="Type your answer..."
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-indigo-500"
+              />
+
+              {followUpError && <div className="text-xs text-rose-400">{followUpError}</div>}
+
+              <div className="flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={followUpBusy}
+                  onClick={handleFollowUpSkip}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold border border-slate-700 disabled:opacity-50"
+                >
+                  Skip
+                </button>
+                <button
+                  type="submit"
+                  disabled={followUpBusy}
+                  className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-500/20 disabled:opacity-50"
+                >
+                  {followUpBusy ? 'Recording...' : 'Send Answer'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </div>

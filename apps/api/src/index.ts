@@ -11,6 +11,15 @@ const server = app.listen(PORT, () => {
   console.log(`📡 Health Check: http://localhost:${PORT}/api/health`);
 });
 
+// Prevent unhandled errors from terminating the server process
+process.on('unhandledRejection', (reason) => {
+  console.error('[Unhandled Rejection]', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[Uncaught Exception]', err);
+});
+
 // Graceful shutdown
 process.on('SIGTERM', () => {
   console.log('SIGTERM received. Shutting down gracefully...');
@@ -19,3 +28,4 @@ process.on('SIGTERM', () => {
     process.exit(0);
   });
 });
+

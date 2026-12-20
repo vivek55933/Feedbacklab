@@ -164,6 +164,12 @@ export const Forms: React.FC = () => {
                         >
                           {form.status}
                         </span>
+                        {form.settings?.aiFollowUpEnabled && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            <Sparkles className="w-2.5 h-2.5" />
+                            AI Follow-Up
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-slate-400 font-mono mt-1">
                         slug: <span className="text-slate-300 font-semibold">{form.slug}</span>

@@ -17,6 +17,10 @@ export const ErrorCodes = {
   UNAUTHORIZED: 'UNAUTHORIZED',
   AI_NOT_CONFIGURED: 'AI_NOT_CONFIGURED',
   AI_GENERATION_FAILED: 'AI_GENERATION_FAILED',
+  AI_TIMEOUT: 'AI_TIMEOUT',
+  CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
+  CONVERSATION_INVALID_STATE: 'CONVERSATION_INVALID_STATE',
+  FORBIDDEN: 'FORBIDDEN',
 } as const;
 
 export type ErrorCode = typeof ErrorCodes[keyof typeof ErrorCodes];
@@ -86,6 +90,12 @@ export interface FormSettings {
   thankYouTitle?: string;
   thankYouMessage?: string;
   autoCloseDelay?: number; // ms
+  // Campaign-level AI Conversational Follow-Up configuration
+  aiFollowUpEnabled?: boolean;
+  aiMaxFollowUps?: number;
+  aiFollowUpBehavior?: 'smart' | 'low_score_and_vague' | 'always_when_vague' | 'include_positive';
+  aiLanguage?: string;
+  aiObjective?: string;
 }
 
 export interface FormDto {
@@ -222,6 +232,68 @@ export interface SubmitResponseResult {
   formId: string;
   submittedAt: string;
   isComplete: boolean;
+  followUpToken?: string;
+  aiFollowUp?: ResponseAiFollowUpState;
+}
+
+// Unified AI Follow-Up state embedded inside Response records
+export type ResponseAiFollowUpStatus =
+  | 'none'
+  | 'awaiting_follow_up'
+  | 'completed'
+  | 'skipped'
+  | 'failed';
+
+export interface ResponseFollowUpQuestionItem {
+  id: string;
+  question: string;
+  answer: string | null;
+  reason?: string | null;
+  skipped: boolean;
+  createdAt: string;
+  answeredAt: string | null;
+}
+
+export interface ResponseAiFollowUpState {
+  enabled: boolean;
+  triggered: boolean;
+  status: ResponseAiFollowUpStatus;
+  followUpQuestion?: string | null;
+  followUpId?: string | null;
+  aiStatus?: 'analyzed' | 'not_configured' | 'unavailable' | 'disabled' | 'skipped';
+  aiWarning?: string | null;
+  questions: ResponseFollowUpQuestionItem[];
+  analysis: {
+    category: string | null;
+    sentiment: string | null;
+    actionability: string | null;
+    confidence: number | null;
+    summary: string | null;
+    reason?: string | null;
+    provider?: string | null;
+    model?: string | null;
+    error?: string | null;
+  };
+}
+
+export interface AiFollowUpAnalyticsSummary {
+  totalSubmissions: number;
+  clarificationNeeded: number;
+  followUpsGenerated: number;
+  completedFollowUps: number;
+  skippedFollowUps: number;
+  awaitingFollowUps: number;
+  failedFollowUps: number;
+  completionRate: number;
+  enrichmentRate: number;
+  topClarificationTopics: Array<{ topic: string; count: number }>;
+  sentimentDistribution: Array<{ name: string; count: number; percentage: number }>;
+  actionableBreakdown: {
+    high: number;
+    medium: number;
+    low: number;
+    unknown: number;
+  };
 }
 
 // Webhook Events
@@ -231,6 +303,8 @@ export const WebhookEvents = {
   EVENT_RECEIVED: 'event.received',
   FORM_UPDATED: 'form.updated',
   SESSION_STARTED: 'session.started',
+  CONVERSATION_COMPLETED: 'feedback.conversation.completed',
+  CONVERSATION_SKIPPED: 'feedback.conversation.skipped',
 } as const;
 
 export type WebhookEventType = typeof WebhookEvents[keyof typeof WebhookEvents];
@@ -264,4 +338,141 @@ export interface SdkStatus {
   lastEvent: string | null;
   lastError: string | null;
   version: string;
+}
+
+// AI Conversational Follow-Up Types
+export type ConversationStatus =
+  | 'analyzing'
+  | 'awaiting_follow_up'
+  | 'completed'
+  | 'skipped'
+  | 'failed';
+
+export type ConversationSentiment = 'Positive' | 'Neutral' | 'Negative' | 'Mixed';
+export type ConversationActionability = 'High' | 'Medium' | 'Low';
+
+export interface FollowUpEntryDto {
+  id: string;
+  sequenceNumber: number;
+  question: string;
+  answer: string | null;
+  reason?: string | null;
+  skipped: boolean;
+  generatedAt: string;
+  answeredAt: string | null;
+}
+
+export interface ConversationAiAnalysisDto {
+  reason: string | null;
+  category: string | null;
+  sentiment: ConversationSentiment | string | null;
+  actionability: ConversationActionability | string | null;
+  confidence: number | null;
+  summary: string | null;
+  provider?: string | null;
+  model?: string | null;
+  error?: string | null;
+}
+
+export interface FeedbackConversationDto {
+  id: string;
+  projectId: string;
+  environmentId: string;
+  campaignId: string;
+  campaignTitle?: string | null;
+  userId: string | null;
+  anonymousId: string | null;
+  sessionId: string | null;
+  origin: string | null;
+  context: Record<string, unknown>;
+  originalQuestion: string;
+  originalResponse: string;
+  maxFollowUps: number;
+  needsFollowUp: boolean;
+  followUps: FollowUpEntryDto[];
+  aiAnalysis: ConversationAiAnalysisDto;
+  status: ConversationStatus;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface ConversationalSubmitResponse {
+  feedbackId: string;
+  conversationToken: string;
+  status: ConversationStatus;
+  needsFollowUp: boolean;
+  followUpQuestion: string | null;
+  aiConfigured: boolean;
+  aiStatus: 'analyzed' | 'not_configured' | 'unavailable' | 'disabled';
+  aiWarning?: string | null;
+  aiAnalysis: ConversationAiAnalysisDto;
+  message: string;
+}
+
+export interface ConversationalAnswerResponse {
+  feedbackId: string;
+  status: ConversationStatus;
+  needsFollowUp: boolean;
+  followUpQuestion: string | null;
+  aiConfigured: boolean;
+  aiStatus: 'analyzed' | 'not_configured' | 'unavailable';
+  aiWarning?: string | null;
+  aiAnalysis: ConversationAiAnalysisDto;
+  message: string;
+}
+
+export interface ConversationalAnalyticsDto {
+  totals: {
+    totalFeedback: number;
+    followUpsGenerated: number;
+    completedConversations: number;
+    completedWithFollowUp: number;
+    completedWithoutFollowUp: number;
+    skippedFollowUps: number;
+    awaitingFollowUp: number;
+    failedAnalysis: number;
+    enrichmentRate: number; // % of follow-ups generated that users answered
+  };
+  categories: Array<{ name: string; count: number; percentage: number }>;
+  sentiments: Array<{ name: string; count: number; percentage: number }>;
+  actionability: Array<{ name: string; count: number; percentage: number }>;
+  campaigns: Array<{ campaignId: string; count: number; followUpCount: number; completedCount: number }>;
+  topIssues: Array<{
+    category: string;
+    count: number;
+    negativeCount: number;
+    sampleReason: string | null;
+    sampleSummary: string | null;
+  }>;
+  purchaseDropOffReasons: Array<{
+    reason: string;
+    category: string;
+    count: number;
+  }>;
+  insights: string[];
+  aiProvider: {
+    configured: boolean;
+    provider: string | null;
+    model: string | null;
+  };
+}
+
+export interface ConversationalFeedbackOptions {
+  campaignId: string;
+  question: string;
+  title?: string;
+  subtitle?: string;
+  conversationalFollowUp?: boolean;
+  maxFollowUps?: number;
+  context?: Record<string, unknown>;
+  placeholder?: string;
+  submitLabel?: string;
+  brandName?: string;
+  theme?: {
+    primaryColor?: string;
+    mode?: 'dark' | 'light';
+  };
+  onComplete?: (result: { feedbackId: string; status: ConversationStatus; summary?: string | null }) => void;
+  onClose?: () => void;
 }

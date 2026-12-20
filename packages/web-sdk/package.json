@@ -1,23 +1,44 @@
 {
   "name": "@feedbacklab/web-sdk",
   "version": "1.0.0",
-  "description": "General-purpose FeedbackLab client SDK for web applications",
+  "description": "Universal, zero-dependency FeedbackLab client SDK for web applications",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
-  "unpkg": "dist/feedbacklab.global.js",
+  "unpkg": "dist/index.global.js",
+  "jsdelivr": "dist/index.global.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format cjs,esm,iife --global-name FeedbackLabSDK --dts --clean",
-    "dev": "tsup src/index.ts --format cjs,esm,iife --global-name FeedbackLabSDK --watch"
+    "dev": "tsup src/index.ts --format cjs,esm,iife --global-name FeedbackLabSDK --watch",
+    "prepare": "npm run build"
   },
-  "dependencies": {
-    "@feedbacklab/shared": "*"
-  },
+  "keywords": [
+    "feedback",
+    "sdk",
+    "survey",
+    "nps",
+    "csat",
+    "telemetry",
+    "analytics",
+    "widget"
+  ],
+  "author": "FeedbackLab",
+  "license": "MIT",
   "devDependencies": {
     "tsup": "^8.3.6",
     "typescript": "^5.7.2"
   }
 }
+

@@ -98,10 +98,24 @@ async function main() {
       },
       {
         projectId: saasProject.id,
+        environmentId: saasTest.id,
+        keyType: 'secret',
+        key: 'sk_test_saas_63920184729104',
+        name: 'Testing Secret Key',
+      },
+      {
+        projectId: saasProject.id,
         environmentId: saasProd.id,
         keyType: 'publishable',
         key: 'pk_live_saas_748291039482',
         name: 'Production Browser Key',
+      },
+      {
+        projectId: saasProject.id,
+        environmentId: saasProd.id,
+        keyType: 'secret',
+        key: 'sk_live_saas_51920483920185',
+        name: 'Production Secret Key',
       },
       {
         projectId: ecomProject.id,
@@ -109,6 +123,13 @@ async function main() {
         keyType: 'publishable',
         key: 'pk_dev_ecom_573920184729',
         name: 'Ecom Dev Key',
+      },
+      {
+        projectId: ecomProject.id,
+        environmentId: ecomDev.id,
+        keyType: 'secret',
+        key: 'sk_dev_ecom_48291038472910',
+        name: 'Ecom Dev Secret Key',
       },
     ],
   });
@@ -142,6 +163,11 @@ async function main() {
         showBranding: true,
         thankYouTitle: 'Thank You for Your Feedback!',
         thankYouMessage: 'Your insights directly shape our roadmap and improvements.',
+        aiFollowUpEnabled: true,
+        aiMaxFollowUps: 1,
+        aiFollowUpBehavior: 'smart',
+        aiLanguage: 'English',
+        aiObjective: 'Understand user satisfaction, NPS drivers, and actionable product issues.',
       }),
       questions: {
         create: [
@@ -198,6 +224,11 @@ async function main() {
         showBranding: true,
         thankYouTitle: 'Issue Report Received',
         thankYouMessage: 'Our engineering team is on it. Thank you for reporting!',
+        aiFollowUpEnabled: true,
+        aiMaxFollowUps: 1,
+        aiFollowUpBehavior: 'smart',
+        aiLanguage: 'English',
+        aiObjective: 'Collect specific reproduction details for vague bug reports.',
       }),
       questions: {
         create: [

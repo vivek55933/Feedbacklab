@@ -70,8 +70,16 @@ export const Sidebar: React.FC = () => {
                 <span>{item.label}</span>
               </div>
               {item.badge && (
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-bold rounded-full border flex items-center gap-1 ${
+                    item.badge === 'LIVE'
+                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+                  }`}
+                >
+                  {item.badge === 'LIVE' && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+                  )}
                   {item.badge}
                 </span>
               )}

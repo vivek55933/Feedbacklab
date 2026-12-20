@@ -60,14 +60,19 @@ export const api = {
   }) => fetchApi<any>('/ai/generate-form', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Responses & Response Intelligence
-  getResponses: (projectId: string, params?: { environmentId?: string; formId?: string; source?: string; reviewStatus?: string }) => {
+  getResponses: (projectId: string, params?: { environmentId?: string; formId?: string; source?: string; reviewStatus?: string; followUpStatus?: string }) => {
     const query = new URLSearchParams();
     if (params?.environmentId) query.set('environmentId', params.environmentId);
     if (params?.formId) query.set('formId', params.formId);
     if (params?.source) query.set('source', params.source);
     if (params?.reviewStatus) query.set('reviewStatus', params.reviewStatus);
+    if (params?.followUpStatus && params.followUpStatus !== 'all') query.set('followUpStatus', params.followUpStatus);
     return fetchApi<any[]>(`/projects/${projectId}/responses?${query.toString()}`);
   },
+  submitResponseFollowUp: (responseId: string, payload: { followUpToken: string; answer: string }) =>
+    fetchApi<any>(`/responses/${responseId}/follow-up`, { method: 'POST', body: JSON.stringify(payload) }),
+  skipResponseFollowUp: (responseId: string, payload: { followUpToken: string }) =>
+    fetchApi<any>(`/responses/${responseId}/follow-up/skip`, { method: 'POST', body: JSON.stringify(payload) }),
   getResponseDetails: (responseId: string) =>
     fetchApi<any>(`/responses/${responseId}`),
   analyzeResponse: (responseId: string) =>
@@ -110,4 +115,50 @@ export const api = {
     fetchApi<any[]>(`/webhooks/${webhookId}/deliveries`),
   deleteWebhook: (webhookId: string) =>
     fetchApi<any>(`/webhooks/${webhookId}`, { method: 'DELETE' }),
+
+  // AI Conversational Follow-Up
+  getConversationalAiStatus: () =>
+    fetchApi<any>('/conversational-feedback/status'),
+  getConversationalAnalytics: (secretKey: string, params?: { environmentId?: string; campaignId?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.environmentId) query.set('environmentId', params.environmentId);
+    if (params?.campaignId && params.campaignId !== 'all') query.set('campaignId', params.campaignId);
+    return fetchApi<any>(`/conversational-feedback/analytics?${query.toString()}`, {
+      headers: { 'X-FeedbackLab-Secret': secretKey },
+    });
+  },
+  getConversationalList: (
+    secretKey: string,
+    params?: {
+      environmentId?: string;
+      status?: string;
+      sentiment?: string;
+      category?: string;
+      campaignId?: string;
+      search?: string;
+      sortBy?: string;
+      sortOrder?: 'asc' | 'desc';
+      page?: number;
+      pageSize?: number;
+    }
+  ) => {
+    const query = new URLSearchParams();
+    if (params?.environmentId) query.set('environmentId', params.environmentId);
+    if (params?.status && params.status !== 'all') query.set('status', params.status);
+    if (params?.sentiment && params.sentiment !== 'all') query.set('sentiment', params.sentiment);
+    if (params?.category && params.category !== 'all') query.set('category', params.category);
+    if (params?.campaignId && params.campaignId !== 'all') query.set('campaignId', params.campaignId);
+    if (params?.search) query.set('search', params.search);
+    if (params?.sortBy) query.set('sortBy', params.sortBy);
+    if (params?.sortOrder) query.set('sortOrder', params.sortOrder);
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+    return fetchApi<any>(`/conversational-feedback/conversations?${query.toString()}`, {
+      headers: { 'X-FeedbackLab-Secret': secretKey },
+    });
+  },
+  getConversationalDetails: (secretKey: string, feedbackId: string) =>
+    fetchApi<any>(`/conversational-feedback/${encodeURIComponent(feedbackId)}`, {
+      headers: { 'X-FeedbackLab-Secret': secretKey },
+    }),
 };

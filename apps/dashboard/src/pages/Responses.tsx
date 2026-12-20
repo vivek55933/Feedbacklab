@@ -22,6 +22,7 @@ export const Responses: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [filterSource, setFilterSource] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterFollowUp, setFilterFollowUp] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
@@ -32,6 +33,7 @@ export const Responses: React.FC = () => {
       const params: any = { environmentId: currentEnvironment.id };
       if (filterSource !== 'all') params.source = filterSource;
       if (filterStatus !== 'all') params.reviewStatus = filterStatus;
+      if (filterFollowUp !== 'all') params.followUpStatus = filterFollowUp;
       const data = await api.getResponses(currentProject.id, params);
       setResponses(data);
       setLastUpdated(new Date());
@@ -44,7 +46,7 @@ export const Responses: React.FC = () => {
 
   useEffect(() => {
     fetchResponses(false);
-  }, [currentProject?.id, currentEnvironment?.id, filterSource, filterStatus]);
+  }, [currentProject?.id, currentEnvironment?.id, filterSource, filterStatus, filterFollowUp]);
 
   // 5-second near-real-time polling
   useEffect(() => {
@@ -53,7 +55,7 @@ export const Responses: React.FC = () => {
     }, 5000);
 
     return () => clearInterval(pollInterval);
-  }, [currentProject?.id, currentEnvironment?.id, filterSource, filterStatus]);
+  }, [currentProject?.id, currentEnvironment?.id, filterSource, filterStatus, filterFollowUp]);
 
   // If a response is selected, render the full Response Intelligence deep-dive page
   if (selectedResponseId) {
@@ -131,6 +133,18 @@ export const Responses: React.FC = () => {
             <option value="archived">Archived</option>
           </select>
 
+          <select
+            value={filterFollowUp}
+            onChange={(e) => setFilterFollowUp(e.target.value)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
+          >
+            <option value="all">All Follow-Up States</option>
+            <option value="triggered">AI Follow-Up Triggered</option>
+            <option value="completed">Follow-Up Completed</option>
+            <option value="awaiting_follow_up">Awaiting Reply</option>
+            <option value="skipped">Follow-Up Skipped</option>
+          </select>
+
           <button
             onClick={() => fetchResponses(false)}
             className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
@@ -165,6 +179,7 @@ export const Responses: React.FC = () => {
                   <th className="px-5 py-3.5">User</th>
                   <th className="px-5 py-3.5">Answers Preview</th>
                   <th className="px-5 py-3.5">Score / Sentiment</th>
+                  <th className="px-5 py-3.5">AI Follow-Up</th>
                   <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5">Source</th>
                   <th className="px-5 py-3.5">Date</th>
@@ -220,6 +235,30 @@ export const Responses: React.FC = () => {
                           </span>
                         )}
                       </div>
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap">
+                      {r.aiFollowUpTriggered ? (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            r.aiFollowUpStatus === 'completed'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : r.aiFollowUpStatus === 'skipped'
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                          }`}
+                        >
+                          <Sparkles className="w-2.5 h-2.5" />
+                          {r.aiFollowUpStatus === 'completed'
+                            ? 'Enriched'
+                            : r.aiFollowUpStatus === 'skipped'
+                            ? 'Skipped'
+                            : 'Awaiting'}
+                        </span>
+                      ) : r.aiFollowUpStatus === 'failed' ? (
+                        <span className="text-[10px] text-rose-400 font-semibold">AI Error</span>
+                      ) : (
+                        <span className="text-[11px] text-slate-600">—</span>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold ${

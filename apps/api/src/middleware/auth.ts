@@ -116,8 +116,26 @@ export async function validateSdkKeyAndOrigin(
 
   const originToCheck = rawOrigin || 'http://localhost';
 
-  // If no domains are configured yet, or any domain matches:
-  const isAllowed = allowedDomains.some((d) => isDomainAllowed(d.domain, originToCheck));
+  // In development environments, allow all localhost, 127.0.0.1 origins (any port), and local file origins
+  const isDev =
+    sdkKey.environment.slug === 'development' ||
+    sdkKey.environment.name.toLowerCase().includes('dev');
+
+  const isLocalOrigin = (orig: string) => {
+    if (!orig) return false;
+    try {
+      const u = new URL(orig);
+      return u.hostname === 'localhost' || u.hostname === '127.0.0.1' || orig === 'null';
+    } catch {
+      return orig.includes('localhost') || orig.includes('127.0.0.1') || orig === 'null';
+    }
+  };
+
+  // If in dev mode with local origin, or no domains are configured yet, or any domain matches:
+  const isAllowed =
+    (isDev && isLocalOrigin(originToCheck)) ||
+    allowedDomains.length === 0 ||
+    allowedDomains.some((d) => isDomainAllowed(d.domain, originToCheck));
 
   if (!isAllowed && allowedDomains.length > 0) {
     return {
@@ -128,6 +146,7 @@ export async function validateSdkKeyAndOrigin(
       },
     };
   }
+
 
   return {
     valid: true,

@@ -32,6 +32,22 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({ initialForm, onClose }
   const [thankYouMessage, setThankYouMessage] = useState(
     initialForm?.settings?.thankYouMessage || 'Your feedback helps us continuously improve.'
   );
+  // Campaign-level AI Conversational Follow-Up configuration
+  const [aiFollowUpEnabled, setAiFollowUpEnabled] = useState<boolean>(
+    Boolean(initialForm?.settings?.aiFollowUpEnabled)
+  );
+  const [aiMaxFollowUps, setAiMaxFollowUps] = useState<number>(
+    Number(initialForm?.settings?.aiMaxFollowUps ?? 1)
+  );
+  const [aiFollowUpBehavior, setAiFollowUpBehavior] = useState<
+    'smart' | 'low_score_and_vague' | 'always_when_vague' | 'include_positive'
+  >(initialForm?.settings?.aiFollowUpBehavior || 'smart');
+  const [aiLanguage, setAiLanguage] = useState<string>(
+    initialForm?.settings?.aiLanguage || 'English'
+  );
+  const [aiObjective, setAiObjective] = useState<string>(
+    initialForm?.settings?.aiObjective || ''
+  );
 
   const [questions, setQuestions] = useState<any[]>(
     initialForm?.questions?.length
@@ -203,10 +219,16 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({ initialForm, onClose }
         status,
         theme: { primaryColor, position: 'bottom-right' },
         settings: {
+          ...(initialForm?.settings || {}),
           thankYouTitle,
           thankYouMessage,
           allowMultipleResponses: true,
           showBranding: true,
+          aiFollowUpEnabled,
+          aiMaxFollowUps: Math.min(Math.max(aiMaxFollowUps, 1), 3),
+          aiFollowUpBehavior,
+          aiLanguage,
+          aiObjective: aiObjective.trim() || undefined,
         },
         questions: formattedQuestions,
       };
@@ -391,6 +413,107 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({ initialForm, onClose }
               <span className="font-mono text-xs text-slate-300 uppercase">{primaryColor}</span>
             </div>
           </div>
+        </div>
+
+        {/* AI Conversational Follow-Up Campaign Configuration */}
+        <div className="pt-4 border-t border-slate-800/80 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4 text-indigo-400" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white">AI Conversational Follow-Up</h4>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Automatically analyze submissions (ratings, NPS, CSAT, choices, text) and ask one contextual clarification question inside this widget when useful details are missing.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAiFollowUpEnabled((prev) => !prev)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                aiFollowUpEnabled ? 'bg-indigo-600' : 'bg-slate-700'
+              }`}
+              role="switch"
+              aria-checked={aiFollowUpEnabled}
+              aria-label="Toggle AI Conversational Follow-Up"
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                  aiFollowUpEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {aiFollowUpEnabled && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-950/60 border border-indigo-500/20 rounded-xl p-4">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Max Follow-Up Questions
+                </label>
+                <select
+                  value={aiMaxFollowUps}
+                  onChange={(e) => setAiMaxFollowUps(Number(e.target.value))}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-indigo-500"
+                >
+                  <option value={1}>1 question (recommended)</option>
+                  <option value={2}>Up to 2 questions</option>
+                  <option value={3}>Up to 3 questions</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Follow-Up Behavior
+                </label>
+                <select
+                  value={aiFollowUpBehavior}
+                  onChange={(e: any) => setAiFollowUpBehavior(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="smart">Smart (scores &amp; vague text)</option>
+                  <option value="low_score_and_vague">Only low scores &amp; vague feedback</option>
+                  <option value="always_when_vague">Whenever feedback lacks detail</option>
+                  <option value="include_positive">Include positive feedback too</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  AI Language
+                </label>
+                <select
+                  value={aiLanguage}
+                  onChange={(e) => setAiLanguage(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="English">English</option>
+                  <option value="Spanish">Spanish</option>
+                  <option value="French">French</option>
+                  <option value="German">German</option>
+                  <option value="Hindi">Hindi</option>
+                  <option value="Portuguese">Portuguese</option>
+                  <option value="Japanese">Japanese</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-3">
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Campaign Objective (optional AI context)
+                </label>
+                <input
+                  type="text"
+                  value={aiObjective}
+                  onChange={(e) => setAiObjective(e.target.value)}
+                  placeholder="e.g. Understand why users abandon checkout or give low satisfaction scores"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

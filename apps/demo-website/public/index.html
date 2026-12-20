@@ -1,211 +1,698 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Acme Cloud Platform — Customer Demo App</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acme Cloud Platform — Live Feedback &amp; AI Follow-Up Demo</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #060913;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+    .glass {
+      background: rgba(13, 19, 34, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .glass-hover {
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .glass-hover:hover {
+      transform: translateY(-2px);
+      border-color: rgba(99, 102, 241, 0.42);
+      box-shadow: 0 20px 40px -20px rgba(99, 102, 241, 0.28);
+    }
+    .glow-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast {
+      animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.2); }
+    }
+    .pulse-dot { animation: pulseDot 2s infinite; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
-  <!-- Navbar -->
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md px-8 py-4 flex items-center justify-between sticky top-0 z-10">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-500/20">
-        A
-      </div>
-      <div>
-        <div class="font-bold text-white text-base">Acme Cloud Platform</div>
-        <div class="text-[10px] text-slate-400 font-mono">External Customer Website (Port 3000)</div>
-      </div>
-    </div>
+<body class="min-h-screen flex flex-col bg-grid selection:bg-indigo-500 selection:text-white relative">
+  <!-- Ambient Background Glows -->
+  <div class="glow-orb w-[520px] h-[520px] bg-indigo-600/18 -top-40 -left-32"></div>
+  <div class="glow-orb w-[460px] h-[460px] bg-cyan-500/12 top-32 -right-32"></div>
+  <div class="glow-orb w-[420px] h-[420px] bg-violet-600/10 bottom-0 left-1/3"></div>
 
-    <div class="flex items-center gap-3">
-      <button id="btn-feedback" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition-all flex items-center gap-2">
-        <span>💬 Give Feedback</span>
-      </button>
-      <button id="btn-bug" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all">
-        Report Bug
-      </button>
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-20 right-6 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Sticky Navbar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#060913]/80 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-3 group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 flex items-center justify-center font-extrabold text-white shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform">
+          A
+        </div>
+        <div class="leading-tight">
+          <div class="font-bold text-white text-sm sm:text-base tracking-tight flex items-center gap-2">
+            Acme Cloud
+            <span class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-slate-800/90 text-slate-300 border border-slate-700/80">DEMO</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-mono">Powered by Encatch / FeedbackLab SDK</div>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-slate-400">
+        <a href="#workflows" class="hover:text-white transition-colors">Interactive Flows</a>
+        <a href="#pricing" class="hover:text-white transition-colors">Checkout Demo</a>
+        <a href="#campaigns" class="hover:text-white transition-colors">Campaigns</a>
+        <a href="#console" class="hover:text-white transition-colors">Live SDK Log</a>
+      </nav>
+
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <div id="nav-sdk-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/25">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 pulse-dot"></span>
+          <span>Connecting</span>
+        </div>
+        <button id="btn-bug-nav" class="hidden sm:inline-flex px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/80 transition-all">
+          Report Bug
+        </button>
+        <button id="btn-feedback-nav" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/25 transition-all flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          <span>Give Feedback</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Hero & Demo Actions -->
-  <main class="max-w-5xl mx-auto px-6 py-12 flex-1 w-full space-y-10">
-    <div class="text-center space-y-3 max-w-2xl mx-auto">
-      <span class="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-        Universal SDK Testbed
-      </span>
-      <h1 class="text-4xl font-extrabold text-white tracking-tight">
-        Connected Live to FeedbackLab
-      </h1>
-      <p class="text-slate-400 text-sm leading-relaxed">
-        This sample website initializes <code class="text-indigo-300 font-mono">@feedbacklab/web-sdk</code>,
-        tracks real telemetry events, and pops up the feedback widget directly on user interaction.
-      </p>
-    </div>
+  <main id="top" class="relative z-10 flex-1 max-w-7xl mx-auto w-full px-5 sm:px-8 py-12 sm:py-16 space-y-20">
+    <!-- Hero Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <div class="lg:col-span-7 space-y-6">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-semibold">
+            <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            AI Conversational Follow-Up Active
+          </span>
+          <span id="ai-engine-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700/80 text-slate-300 text-xs font-mono">
+            Checking AI engine...
+          </span>
+        </div>
 
-    <!-- Interactive Telemetry Buttons -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col justify-between">
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">
+          Feedback that asks the
+          <span class="bg-gradient-to-r from-indigo-400 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">
+            right follow-up
+          </span>
+          automatically.
+        </h1>
+
+        <p class="text-slate-400 text-base sm:text-lg leading-relaxed max-w-2xl">
+          Experience a live cloud workspace connected to <strong class="text-slate-200">Encatch / FeedbackLab</strong>.
+          Submit a rating, NPS score, bug report, or checkout feedback — when details are vague, AI dynamically asks
+          one contextual follow-up inside the exact same widget.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button id="btn-hero-feedback" class="px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-sm font-bold shadow-xl shadow-indigo-500/25 transition-all flex items-center gap-2">
+            <span>Launch Feedback Widget</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </button>
+          <a href="/conversational-demo.html" class="px-5 py-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 text-sm font-semibold border border-slate-700/80 transition-all">
+            Checkout Exit Demo
+          </a>
+          <a href="http://localhost:5173" target="_blank" rel="noopener" class="px-4 py-3 rounded-xl text-slate-300 hover:text-white text-sm font-medium transition-all flex items-center gap-1.5">
+            <span>Open Admin Dashboard</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 pt-4 max-w-lg border-t border-slate-800/80">
+          <div>
+            <div class="text-lg font-extrabold text-white">1 Turn</div>
+            <div class="text-[11px] text-slate-400">Concise AI follow-up</div>
+          </div>
+          <div>
+            <div class="text-lg font-extrabold text-emerald-400">Real-Time</div>
+            <div class="text-[11px] text-slate-400">Synced to Dashboard</div>
+          </div>
+          <div>
+            <div class="text-lg font-extrabold text-cyan-300">Zero Keys</div>
+            <div class="text-[11px] text-slate-400">In browser SDK code</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Preview Card -->
+      <div class="lg:col-span-5">
+        <div class="glass rounded-2xl p-5 sm:p-6 shadow-2xl border border-slate-700/60 space-y-4 relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/70 to-transparent"></div>
+          <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80"></span>
+              <span class="text-[11px] font-mono text-slate-400 ml-2">live_widget_flow.preview</span>
+            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              How It Works
+            </span>
+          </div>
+
+          <div class="space-y-3 text-xs">
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 font-bold text-[10px]">1</div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl rounded-tl-sm px-3.5 py-2.5 flex-1">
+                <div class="text-[10px] uppercase font-bold text-slate-400 mb-0.5">Initial Form Submission</div>
+                <p class="text-slate-200">"2/5 stars — <span class="text-slate-400">Payment was not working.</span>"</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300 shrink-0 font-bold text-[10px]">2</div>
+              <div class="bg-indigo-950/50 border border-indigo-500/35 rounded-xl rounded-tl-sm px-3.5 py-2.5 flex-1">
+                <div class="text-[10px] uppercase font-bold text-indigo-300 mb-0.5">AI Contextual Follow-Up</div>
+                <p class="text-white">"Did you receive a payment error, or did the payment page keep loading?"</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2.5 justify-end">
+              <div class="bg-indigo-600 rounded-xl rounded-tr-sm px-3.5 py-2.5 max-w-[85%] text-white shadow-md shadow-indigo-500/20">
+                "The payment page kept loading."
+              </div>
+            </div>
+
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-500/35 flex items-center justify-center text-emerald-300 shrink-0 font-bold text-[10px]">✓</div>
+              <div class="bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3.5 py-2.5 flex-1">
+                <div class="text-[10px] uppercase font-bold text-emerald-300 mb-0.5">Enriched Response Saved</div>
+                <p class="text-emerald-100/90 leading-relaxed">
+                  High-actionability payment loading issue attached directly to the original feedback &amp; analytics.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Interactive Cloud Workspace Flows -->
+    <section id="workflows" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h3 class="text-base font-bold text-white">1. Simulate Feature Use</h3>
-          <p class="text-xs text-slate-400 mt-1">
-            Sends an arbitrary <code class="text-indigo-300">feature_used</code> event payload into FeedbackLab.
+          <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-400">Step 1 · Telemetry Context</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+            Simulate real product interactions
+          </h2>
+          <p class="text-sm text-slate-400 mt-1">
+            These events are sent live to your session and automatically passed as context to the AI follow-up engine.
           </p>
         </div>
-        <button id="btn-feature" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-all">
-          Trigger "export_data" Event
+        <span id="current-user-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl glass text-xs font-mono text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+          <span>User: <strong id="current-user-name" class="text-white">Alex (Pro)</strong></span>
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- Feature Export Card -->
+        <div class="glass glass-hover rounded-2xl p-6 flex flex-col justify-between gap-5">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">Export Analytics CSV</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Tracks a <code class="text-cyan-300 font-mono">feature_used</code> event with format and record count metadata.
+              </p>
+            </div>
+          </div>
+          <button id="btn-feature" class="w-full py-2.5 px-4 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-100 font-semibold text-xs border border-slate-700 transition-all flex items-center justify-center gap-2">
+            <span>Run Data Export</span>
+          </button>
+        </div>
+
+        <!-- Slow Page Simulation Card -->
+        <div class="glass glass-hover rounded-2xl p-6 flex flex-col justify-between gap-5">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">Simulate Latency Event</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Tracks a <code class="text-amber-300 font-mono">checkout_started</code> event with order context before asking for feedback.
+              </p>
+            </div>
+          </div>
+          <button id="btn-checkout" class="w-full py-2.5 px-4 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-100 font-semibold text-xs border border-slate-700 transition-all flex items-center justify-center gap-2">
+            <span>Trigger Checkout Event</span>
+          </button>
+        </div>
+
+        <!-- Persona Switcher Card -->
+        <div class="glass glass-hover rounded-2xl p-6 flex flex-col justify-between gap-5">
+          <div class="space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-300">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">Switch User Persona</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                Calls <code class="text-indigo-300 font-mono">FeedbackLab.identify()</code> to attach plan, company, and role traits.
+              </p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-identify-alex" class="py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-semibold text-[11px] border border-slate-700 transition-all">
+              Alex (Pro)
+            </button>
+            <button id="btn-identify" class="py-2 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 font-semibold text-[11px] border border-indigo-500/35 transition-all">
+              Sarah (Ent.)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Pricing & Checkout Abandonment Demo -->
+    <section id="pricing" class="space-y-6">
+      <div class="max-w-2xl">
+        <span class="text-[11px] font-bold uppercase tracking-widest text-cyan-400">Step 2 · Checkout Scenario</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+          Test the purchase abandonment flow
+        </h2>
+        <p class="text-sm text-slate-400 mt-1">
+          Click "Start Checkout" on any plan, or simulate exiting payment to see the live contextual follow-up widget.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Pro Plan -->
+        <div class="glass rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 border border-slate-800">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-200">Pro Plan</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-800 text-slate-300 border border-slate-700">Popular</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-4xl font-extrabold text-white">$49</span>
+              <span class="text-xs text-slate-400">/ month</span>
+            </div>
+            <ul class="space-y-2 text-xs text-slate-300">
+              <li class="flex items-center gap-2"><span class="text-emerald-400">✓</span> Unlimited in-app feedback forms &amp; NPS surveys</li>
+              <li class="flex items-center gap-2"><span class="text-emerald-400">✓</span> AI Conversational Follow-Up enabled per campaign</li>
+              <li class="flex items-center gap-2"><span class="text-emerald-400">✓</span> Real-time webhooks &amp; session telemetry</li>
+            </ul>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button data-plan="Pro Plan" data-price="49" class="btn-start-checkout flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 transition-all">
+              Start Checkout ($49)
+            </button>
+            <button data-plan="Pro Plan" data-price="49" class="btn-abandon-checkout py-2.5 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold border border-amber-500/30 transition-all">
+              Exit &amp; Give Feedback
+            </button>
+          </div>
+        </div>
+
+        <!-- Enterprise Plan -->
+        <div class="glass rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 border border-indigo-500/40 relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400"></div>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-white">Enterprise Yearly</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/35">Recommended</span>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-4xl font-extrabold text-white">$299</span>
+              <span class="text-xs text-slate-400">/ month (billed annually)</span>
+            </div>
+            <ul class="space-y-2 text-xs text-slate-300">
+              <li class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Multi-project &amp; multi-environment isolation</li>
+              <li class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Custom LLM providers (Gemini / OpenAI-compatible)</li>
+              <li class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Full Response Intelligence &amp; AI summaries</li>
+            </ul>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button data-plan="Enterprise Yearly" data-price="299" class="btn-start-checkout flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 transition-all">
+              Start Checkout ($299)
+            </button>
+            <button data-plan="Enterprise Yearly" data-price="299" class="btn-abandon-checkout py-2.5 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold border border-amber-500/30 transition-all">
+              Exit &amp; Give Feedback
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Feedback Campaign Triggers -->
+    <section id="campaigns" class="space-y-6">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Step 3 · Live Widgets</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">
+          Trigger any integrated feedback campaign
+        </h2>
+        <p class="text-sm text-slate-400 mt-1">
+          Each button opens the real <code class="text-indigo-300 font-mono">@feedbacklab/web-sdk</code> widget directly connected to your database &amp; AI engine.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <button id="btn-card-feedback" class="text-left glass glass-hover rounded-2xl p-6 space-y-3 group">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Rating + NPS + Text</span>
+            <span class="text-slate-500 group-hover:text-indigo-400 transition-colors">→</span>
+          </div>
+          <h3 class="text-base font-bold text-white">Product &amp; Website Feedback</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Try giving a low rating (1–2 stars) or NPS detractor score (0–6) — AI follows up inside the same form!
+          </p>
+        </button>
+
+        <button id="btn-card-bug" class="text-left glass glass-hover rounded-2xl p-6 space-y-3 group">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-500/15 text-rose-300 border border-rose-500/30">Bug Report</span>
+            <span class="text-slate-500 group-hover:text-rose-400 transition-colors">→</span>
+          </div>
+          <h3 class="text-base font-bold text-white">Report an Issue</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Submit a vague bug report like "Payment broke" to see AI ask for missing details automatically.
+          </p>
+        </button>
+
+        <a href="/conversational-demo.html" class="block text-left glass glass-hover rounded-2xl p-6 space-y-3 group">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Custom Prompt</span>
+            <span class="text-slate-500 group-hover:text-cyan-400 transition-colors">→</span>
+          </div>
+          <h3 class="text-base font-bold text-white">Checkout Exit Conversation</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Test light/dark chat mode, custom campaign IDs, and copyable vague/specific/positive examples.
+          </p>
+        </a>
+      </div>
+    </section>
+
+    <!-- Section 4: Live SDK Telemetry Console -->
+    <section id="console" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Developer Diagnostics</span>
+          <h2 class="text-xl font-bold text-white mt-0.5">Live SDK Status &amp; Event Stream</h2>
+        </div>
+        <button id="btn-clear-log" class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/80 transition-colors">
+          Clear Log
         </button>
       </div>
 
-      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col justify-between">
-        <div>
-          <h3 class="text-base font-bold text-white">2. Simulate Checkout Start</h3>
-          <p class="text-xs text-slate-400 mt-1">
-            Sends a <code class="text-indigo-300">checkout_started</code> event with order context.
-          </p>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 glass rounded-2xl p-5 font-mono text-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <span class="font-bold text-slate-200 uppercase text-[11px] tracking-wider">Client State</span>
+            <span id="sdk-connection-badge" class="text-amber-400 font-semibold text-[11px]">Connecting...</span>
+          </div>
+          <div id="sdk-status-view" class="text-slate-400 space-y-2 text-[11px]">
+            Initializing @feedbacklab/web-sdk...
+          </div>
         </div>
-        <button id="btn-checkout" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-all">
-          Trigger "checkout_started" Event
-        </button>
-      </div>
 
-      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col justify-between">
-        <div>
-          <h3 class="text-base font-bold text-white">3. Switch User Identity</h3>
-          <p class="text-xs text-slate-400 mt-1">
-            Calls <code class="text-indigo-300">FeedbackLab.identify()</code> with user traits.
-          </p>
+        <div class="lg:col-span-7 glass rounded-2xl p-5 font-mono text-xs space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <span class="font-bold text-slate-200 uppercase text-[11px] tracking-wider">Event Stream</span>
+            <span class="text-[10px] text-slate-500">HTTP POST → localhost:4000</span>
+          </div>
+          <div id="event-stream" class="space-y-1.5 max-h-44 overflow-y-auto text-[11px] text-slate-400">
+            <div class="text-slate-500">Waiting for SDK events...</div>
+          </div>
         </div>
-        <button id="btn-identify" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-all">
-          Identify as "Sarah (Enterprise)"
-        </button>
       </div>
-    </div>
-
-    <!-- Live Client Status Card -->
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-3 font-mono text-xs">
-      <div class="flex items-center justify-between text-slate-400 border-b border-slate-800 pb-2">
-        <span class="font-bold text-slate-200">SDK CLIENT STATUS ON THIS PAGE</span>
-        <span id="sdk-connection-badge" class="text-amber-400 font-semibold">Connecting...</span>
-      </div>
-      <div id="sdk-status-view" class="text-slate-400 space-y-1 text-[11px]">
-        Loading status...
-      </div>
-    </div>
+    </section>
   </main>
 
   <!-- Footer -->
-  <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
-    Acme Technologies Demo — Powered by <strong class="text-slate-300">FeedbackLab</strong>
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#060913]/90 py-8 mt-8">
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      <div>
+        <strong class="text-slate-300">Acme Cloud Platform</strong> — Interactive Customer Demo Site
+      </div>
+      <div class="flex items-center gap-5">
+        <a href="/conversational-demo.html" class="hover:text-slate-200 transition-colors">Checkout Demo</a>
+        <a href="http://localhost:5173" target="_blank" rel="noopener" class="hover:text-slate-200 transition-colors">Admin Dashboard</a>
+        <span>Powered by <strong class="text-indigo-400">Encatch / FeedbackLab</strong></span>
+      </div>
+    </div>
   </footer>
 
-  <!-- Load & Initialize SDK -->
-  <script type="module">
-    import FeedbackLab from '/sdk/index.mjs';
+  <!-- Floating Feedback Launcher Button -->
+  <button
+    id="btn-floating-feedback"
+    class="fixed bottom-6 right-6 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-bold shadow-2xl shadow-indigo-500/35 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
+    aria-label="Open Feedback Widget"
+  >
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+    <span>Feedback</span>
+  </button>
 
-    // Initialize with Acme SaaS Development publishable key
+  <!-- Load & Initialize SDK (Publishable Key ONLY) -->
+  <script type="module">
+    import FeedbackLab, { Encatch } from '/sdk/index.mjs';
+
+    const API_HOST = 'http://localhost:4000';
     const PUBLISHABLE_KEY = 'pk_dev_saas_983742918472';
 
-    async function setupSDK() {
-      const result = await FeedbackLab.init(PUBLISHABLE_KEY, {
-        apiHost: 'http://localhost:4000',
-        debug: true,
-      });
+    const encatch = new Encatch({
+      apiKey: PUBLISHABLE_KEY,
+      apiHost: API_HOST,
+      debug: true,
+      brandName: 'Encatch',
+    });
 
-      // Start user session
-      await FeedbackLab.startSession();
+    const streamEl = document.getElementById('event-stream');
+    let firstLog = true;
 
-      // Identify initial user
-      await FeedbackLab.identify('usr_acme_customer_01', {
-        plan: 'Pro Plan',
-        company: 'NovaTech Solutions',
-        role: 'Engineering Lead',
-      });
+    function logEvent(message, colorClass = 'text-slate-300') {
+      if (firstLog) {
+        streamEl.innerHTML = '';
+        firstLog = false;
+      }
+      const row = document.createElement('div');
+      row.className = `flex gap-2 ${colorClass}`;
+      row.innerHTML = `<span class="text-slate-600 shrink-0">[${new Date().toLocaleTimeString()}]</span><span class="break-words">${message}</span>`;
+      streamEl.prepend(row);
+    }
 
-      // Track page view event
-      await FeedbackLab.track('page_viewed', {
-        page: '/home',
-        title: 'Acme Cloud Platform Dashboard',
-      });
-
-      updateStatusDisplay();
+    function showToast(title, subtitle, tone = 'indigo') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        indigo: 'border-indigo-500/40 bg-indigo-950/90 text-indigo-100',
+        emerald: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+        amber: 'border-amber-500/40 bg-amber-950/90 text-amber-100',
+      };
+      const el = document.createElement('div');
+      el.className = `animate-toast pointer-events-auto rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-md text-xs ${colors[tone] || colors.indigo}`;
+      el.innerHTML = `<div class="font-bold">${title}</div><div class="opacity-80 mt-0.5">${subtitle}</div>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
     }
 
     function updateStatusDisplay() {
       const status = FeedbackLab.getStatus();
       const badge = document.getElementById('sdk-connection-badge');
+      const navPill = document.getElementById('nav-sdk-pill');
       const view = document.getElementById('sdk-status-view');
 
       if (status.connected) {
-        badge.textContent = 'CONNECTED (HTTP 200)';
-        badge.className = 'text-emerald-400 font-semibold';
+        badge.textContent = 'CONNECTED (200 OK)';
+        badge.className = 'text-emerald-400 font-semibold text-[11px]';
+        navPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span><span>SDK Live</span>';
+        navPill.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/25';
       } else {
-        badge.textContent = status.lastError || 'NOT CONNECTED';
-        badge.className = 'text-rose-400 font-semibold';
+        badge.textContent = 'DISCONNECTED';
+        badge.className = 'text-rose-400 font-semibold text-[11px]';
+        navPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>Offline</span>';
+        navPill.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/25';
       }
 
       view.innerHTML = `
-        <div>• <strong>Publishable Key:</strong> ${status.publishableKey || 'none'}</div>
-        <div>• <strong>Session ID:</strong> ${status.sessionId || 'pending'}</div>
-        <div>• <strong>Anonymous ID:</strong> ${status.anonymousId}</div>
-        <div>• <strong>Identified User:</strong> ${status.userId || 'anonymous'}</div>
-        <div>• <strong>Last Event Sent:</strong> ${status.lastEvent || 'none'}</div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">publishableKey</span><span class="text-indigo-300 truncate">${status.publishableKey || 'none'}</span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">sessionId</span><span class="text-slate-200 truncate">${status.sessionId || 'pending'}</span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">anonymousId</span><span class="text-slate-300 truncate">${status.anonymousId || 'none'}</span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">userId</span><span class="text-cyan-300 font-semibold truncate">${status.userId || 'anonymous'}</span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-500">lastEvent</span><span class="text-emerald-300 truncate">${status.lastEvent || 'none'}</span></div>
       `;
     }
 
-    // Button event listeners
-    document.getElementById('btn-feedback').addEventListener('click', () => {
+    async function checkAiEngineStatus() {
+      const badge = document.getElementById('ai-engine-badge');
+      try {
+        const res = await fetch(`${API_HOST}/api/conversational-feedback/status`);
+        const json = await res.json();
+        const s = json?.data;
+        if (s?.configured) {
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${s.provider} · ${s.model}`;
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-mono';
+        } else {
+          badge.textContent = 'AI key not configured';
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-mono';
+        }
+      } catch {
+        badge.textContent = 'API offline';
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs font-mono';
+      }
+    }
+
+    async function setupSDK() {
+      await checkAiEngineStatus();
+      const result = await FeedbackLab.init(PUBLISHABLE_KEY, {
+        apiHost: API_HOST,
+        debug: true,
+      });
+      await encatch.init();
+
+      if (result.connected) {
+        await FeedbackLab.identify('usr_acme_customer_01', {
+          plan: 'Pro Plan',
+          company: 'NovaTech Solutions',
+          role: 'Engineering Lead',
+        });
+        await FeedbackLab.track('page_viewed', {
+          page: '/home',
+          title: 'Acme Cloud Platform',
+        });
+        logEvent('SDK initialized · session started · identified usr_acme_customer_01', 'text-emerald-400');
+      } else {
+        logEvent(`SDK connection error: ${result.error}`, 'text-rose-400');
+      }
+      updateStatusDisplay();
+    }
+
+    function openWebsiteFeedback(source) {
       FeedbackLab.showForm('website-feedback', {
         page: 'demo_home',
-        trigger_source: 'navbar_button',
+        trigger_source: source,
       });
-      setTimeout(updateStatusDisplay, 500);
-    });
+      logEvent(`Opened integrated form "website-feedback" (source: ${source})`, 'text-indigo-300');
+      setTimeout(updateStatusDisplay, 400);
+    }
 
-    document.getElementById('btn-bug').addEventListener('click', () => {
+    function openBugReport(source) {
       FeedbackLab.showForm('bug-report', {
         page: 'demo_home',
-        trigger_source: 'bug_button',
+        trigger_source: source,
       });
-      setTimeout(updateStatusDisplay, 500);
-    });
+      logEvent(`Opened integrated form "bug-report" (source: ${source})`, 'text-rose-300');
+      setTimeout(updateStatusDisplay, 400);
+    }
+
+    function openCheckoutExitFeedback(plan, price) {
+      encatch.feedback({
+        campaignId: 'purchase-feedback',
+        title: `${plan} Checkout Feedback`,
+        subtitle: 'Powered by Encatch AI',
+        question: "Why didn't you complete your purchase?",
+        conversationalFollowUp: true,
+        maxFollowUps: 1,
+        context: {
+          page: '/checkout',
+          plan,
+          cartValue: Number(price),
+          currency: 'USD',
+          step: 'payment_processing',
+        },
+        theme: { primaryColor: '#6366f1', mode: 'dark' },
+        onComplete: (res) => {
+          logEvent(`Checkout feedback saved (${res.status}) · id=${res.feedbackId.slice(0, 8)}`, 'text-emerald-400');
+          showToast('Feedback Recorded', 'Enriched checkout insight synced to dashboard.', 'emerald');
+        },
+      });
+      logEvent(`Opened checkout exit feedback (${plan} · $${price})`, 'text-amber-300');
+    }
+
+    // Wire buttons
+    document.getElementById('btn-feedback-nav').addEventListener('click', () => openWebsiteFeedback('navbar_button'));
+    document.getElementById('btn-hero-feedback').addEventListener('click', () => openWebsiteFeedback('hero_cta'));
+    document.getElementById('btn-card-feedback').addEventListener('click', () => openWebsiteFeedback('campaign_card'));
+    document.getElementById('btn-floating-feedback').addEventListener('click', () => openWebsiteFeedback('floating_launcher'));
+    document.getElementById('btn-bug-nav').addEventListener('click', () => openBugReport('navbar_bug'));
+    document.getElementById('btn-card-bug').addEventListener('click', () => openBugReport('campaign_card_bug'));
 
     document.getElementById('btn-feature').addEventListener('click', async () => {
-      await FeedbackLab.track('feature_used', {
-        feature_name: 'export_data',
-        format: 'csv',
-        records_count: 1250,
-      });
+      await FeedbackLab.track('feature_used', { feature_name: 'export_data', format: 'csv', records_count: 1250 });
+      logEvent('track("feature_used", { feature_name: "export_data", records_count: 1250 })', 'text-cyan-300');
+      showToast('Event Sent', 'feature_used (export_data) ingested live.', 'indigo');
       updateStatusDisplay();
     });
 
     document.getElementById('btn-checkout').addEventListener('click', async () => {
-      await FeedbackLab.track('checkout_started', {
-        cart_value: 299,
-        currency: 'USD',
-        plan: 'Enterprise Yearly',
-      });
+      await FeedbackLab.track('checkout_started', { cart_value: 299, currency: 'USD', plan: 'Enterprise Yearly' });
+      logEvent('track("checkout_started", { cart_value: 299, plan: "Enterprise Yearly" })', 'text-amber-300');
+      showToast('Checkout Started', 'Context attached for upcoming AI follow-up.', 'amber');
+      updateStatusDisplay();
+    });
+
+    document.getElementById('btn-identify-alex').addEventListener('click', async () => {
+      await FeedbackLab.identify('usr_acme_customer_01', { plan: 'Pro Plan', company: 'NovaTech Solutions', role: 'Engineering Lead' });
+      document.getElementById('current-user-name').textContent = 'Alex (Pro)';
+      logEvent('identify("usr_acme_customer_01", { plan: "Pro Plan" })', 'text-indigo-300');
+      showToast('Persona Switched', 'Now browsing as Alex (Pro Plan).', 'indigo');
       updateStatusDisplay();
     });
 
     document.getElementById('btn-identify').addEventListener('click', async () => {
-      await FeedbackLab.identify('usr_sarah_enterprise_99', {
-        plan: 'Enterprise',
-        company: 'Global Enterprises Inc',
-        role: 'VP Product',
-        seat_count: 50,
-      });
+      await FeedbackLab.identify('usr_sarah_enterprise_99', { plan: 'Enterprise', company: 'Global Enterprises Inc', role: 'VP Product', seat_count: 50 });
+      document.getElementById('current-user-name').textContent = 'Sarah (Enterprise)';
+      logEvent('identify("usr_sarah_enterprise_99", { plan: "Enterprise", seats: 50 })', 'text-emerald-300');
+      showToast('Persona Switched', 'Now browsing as Sarah (Enterprise).', 'emerald');
       updateStatusDisplay();
     });
 
-    // Start setup
+    document.querySelectorAll('.btn-start-checkout').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const plan = btn.getAttribute('data-plan');
+        const price = Number(btn.getAttribute('data-price'));
+        await FeedbackLab.track('checkout_started', { plan, cart_value: price, currency: 'USD' });
+        logEvent(`track("checkout_started", { plan: "${plan}", cart_value: ${price} })`, 'text-cyan-300');
+        showToast('Checkout Simulated', `${plan} ($${price}/mo). Click "Exit & Give Feedback" to test AI follow-up.`, 'indigo');
+        updateStatusDisplay();
+      });
+    });
+
+    document.querySelectorAll('.btn-abandon-checkout').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openCheckoutExitFeedback(btn.getAttribute('data-plan'), btn.getAttribute('data-price'));
+      });
+    });
+
+    document.getElementById('btn-clear-log').addEventListener('click', () => {
+      streamEl.innerHTML = '<div class="text-slate-500">Log cleared. Trigger any interaction above.</div>';
+      firstLog = true;
+    });
+
     setupSDK();
   </script>
 </body>
