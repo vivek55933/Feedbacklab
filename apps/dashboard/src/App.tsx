@@ -10,6 +10,7 @@ import { SdkSetup } from './pages/SdkSetup';
 import { AllowedDomains } from './pages/AllowedDomains';
 import { Webhooks } from './pages/Webhooks';
 import { SdkPlayground } from './pages/SdkPlayground';
+import { SilentUsersIntelligence } from './pages/SilentUsersIntelligence';
 import { PublicFormView } from './pages/PublicFormView';
 import { Modal } from './components/Modal';
 import { api } from './lib/api';
@@ -68,6 +69,8 @@ function DashboardContent() {
         return <Responses />;
       case 'live-events':
         return <LiveEvents />;
+      case 'silent-users-intelligence':
+        return <SilentUsersIntelligence />;
       case 'sdk-setup':
         return <SdkSetup />;
       case 'allowed-domains':
@@ -86,7 +89,7 @@ function DashboardContent() {
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <Header />
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           {renderActiveTab()}
         </main>
       </div>

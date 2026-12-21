@@ -5,8 +5,12 @@ import { rateLimiter } from '../middleware/rateLimit';
 import { WebhookService } from '../services/webhookService';
 import { AnalyticsService } from '../services/analyticsService';
 import { AiAnalysisService } from '../services/aiAnalysisService';
+<<<<<<< HEAD
 import { AiFollowUpEngine, StructuredAnswerContext, publicFollowUpPayload } from '../services/aiFollowUpEngine';
 import { AiServiceError } from '../services/conversationalAiService';
+=======
+import { ingestionDiagnostics } from '../services/ingestionDiagnostics';
+>>>>>>> 99f1bd1 (silent user intelligence)
 import { ErrorCodes, WebhookEvents } from '@feedbacklab/shared';
 
 const router = Router();
@@ -90,18 +94,57 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
     }
   }
 
-  // Resolve user
+  // Resolve user (externalUserId -> anonymousId -> create user if anonymousId provided)
   let internalUserId: string | null = null;
+  let userRecord = null;
   if (externalUserId) {
-    const user = await prisma.user.findFirst({
+    userRecord = await prisma.user.findFirst({
       where: { projectId, environmentId, externalUserId },
     });
-    if (user) internalUserId = user.id;
-  } else if (anonymousId) {
-    const user = await prisma.user.findFirst({
-      where: { projectId, environmentId, anonymousId },
+  }
+  if (!userRecord && anonymousId) {
+    userRecord = await prisma.user.findUnique({
+      where: {
+        projectId_environmentId_anonymousId: {
+          projectId,
+          environmentId,
+          anonymousId,
+        },
+      },
     });
-    if (user) internalUserId = user.id;
+  }
+  if (!userRecord && anonymousId) {
+    userRecord = await prisma.user.create({
+      data: {
+        projectId,
+        environmentId,
+        anonymousId,
+        externalUserId: externalUserId || null,
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      },
+    });
+  }
+  if (userRecord) {
+    internalUserId = userRecord.id;
+  }
+
+  // Link session to user if needed
+  let validSessionId: string | null = null;
+  if (sessionId && typeof sessionId === 'string') {
+    const sess = await prisma.session.findUnique({ where: { id: sessionId } });
+    if (sess && sess.projectId === projectId && sess.environmentId === environmentId) {
+      validSessionId = sess.id;
+      await prisma.session
+        .update({
+          where: { id: sess.id },
+          data: {
+            lastActivityAt: new Date(),
+            userId: sess.userId || internalUserId,
+          },
+        })
+        .catch(() => {});
+    }
   }
 
   // Calculate sentiment / average rating score if rating/NPS questions exist
@@ -133,7 +176,7 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
       formId: resolvedForm.id,
       projectId,
       environmentId,
-      sessionId: sessionId || null,
+      sessionId: validSessionId,
       userId: internalUserId,
       source,
       origin,
@@ -189,11 +232,12 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
   }
 
   // Track feedback_submitted event
+  ingestionDiagnostics.recordReceived(projectId, environmentId);
   await prisma.event.create({
     data: {
       projectId,
       environmentId,
-      sessionId: sessionId || null,
+      sessionId: validSessionId,
       userId: internalUserId,
       eventName: 'feedback_submitted',
       properties: JSON.stringify({
@@ -206,6 +250,12 @@ router.post('/responses', rateLimiter, async (req: Request, res: Response) => {
       origin,
     },
   });
+  ingestionDiagnostics.recordSuccess(
+    projectId,
+    environmentId,
+    { missingSession: !validSessionId, missingVisitor: !internalUserId && !anonymousId },
+    { type: 'response', eventName: 'feedback_submitted', timestamp: responseRecord.submittedAt.toISOString() }
+  );
 
   // Centralized Context-Aware AI Follow-Up Engine (runs automatically when enabled on campaign settings)
   let parsedFormSettings: any = {};

@@ -7,18 +7,30 @@ import type {
   ConversationalSkipData,
   FormDto,
   SdkStatus,
+  SdkDiagnostics,
   SdkValidateResponse,
   SdkSessionResponse,
   ApiResponse,
+<<<<<<< HEAD
   FormContext,
 } from './types';
 import { SessionManager } from './session';
+=======
+} from '@feedbacklab/shared';
+import { SessionManager, generateSdkUUID } from './session';
+>>>>>>> 99f1bd1 (silent user intelligence)
 import { WidgetRenderer } from './widget';
 import { ConversationalWidgetRenderer } from './conversationalWidget';
 
 
+interface TrackOptions {
+  keepalive?: boolean;
+  dedupeWindowMs?: number;
+  eventId?: string;
+}
+
 export class FeedbackLabClient {
-  public readonly version = '1.0.0';
+  public readonly version = '1.1.0';
 
   private publishableKey: string | null = null;
   private apiHost: string = 'http://localhost:4000';
@@ -33,6 +45,31 @@ export class FeedbackLabClient {
   private defaultAutoStartSession: boolean = true;
   private lastEvent: string | null = null;
   private lastError: string | null = null;
+
+  private autoTrackPageViews: boolean = true;
+  private autoTrackExit: boolean = true;
+  private sessionTimeoutMs: number = 30 * 60 * 1000;
+  private maxRetries: number = 2;
+
+  private initPromise: Promise<{ connected: boolean; projectId?: string; environment?: string; error?: string }> | null = null;
+  private initCacheKey: string | null = null;
+  private sessionPromise: Promise<string | null> | null = null;
+  private lifecycleBound: boolean = false;
+
+  private currentPath: string | null = null;
+  private previousPath: string | null = null;
+  private currentPageEnteredAt: number = 0;
+  private recentEventFingerprints = new Map<string, number>();
+
+  private diagnostics: SdkDiagnostics = {
+    eventsSent: 0,
+    eventsSucceeded: 0,
+    eventsFailed: 0,
+    duplicatesBlocked: 0,
+    queuedRetries: 0,
+    lastSyncAt: null,
+    recentFailures: [],
+  };
 
   private sessionManager: SessionManager;
   private widgetRenderer: WidgetRenderer;
@@ -70,6 +107,101 @@ export class FeedbackLabClient {
     return 'http://localhost';
   }
 
+  private getCurrentPath(): string {
+    if (typeof window === 'undefined' || !window.location) return '/';
+    return `${window.location.pathname || '/'}${window.location.search || ''}`;
+  }
+
+  private getSessionScope(): string {
+    return `${this.publishableKey || ''}::${this.getOrigin()}`;
+  }
+
+  private recordFailure(eventName: string, error: string): void {
+    this.diagnostics.eventsFailed += 1;
+    this.lastError = error;
+    this.diagnostics.recentFailures = [
+      { eventName, error, timestamp: new Date().toISOString() },
+      ...this.diagnostics.recentFailures,
+    ].slice(0, 15);
+  }
+
+  private isDuplicateFingerprint(eventName: string, properties: Record<string, unknown>, windowMs: number): boolean {
+    if (windowMs <= 0) return false;
+    const now = Date.now();
+    // Clean stale keys periodically
+    if (this.recentEventFingerprints.size > 100) {
+      for (const [k, ts] of this.recentEventFingerprints.entries()) {
+        if (now - ts > 10000) this.recentEventFingerprints.delete(k);
+      }
+    }
+
+    let stableProps = '';
+    try {
+      const { _eventId, timestamp, durationSeconds, ...rest } = properties as Record<string, unknown>;
+      void _eventId;
+      void timestamp;
+      void durationSeconds;
+      stableProps = JSON.stringify(rest);
+    } catch {
+      stableProps = '';
+    }
+
+    const fp = `${eventName}::${stableProps}`;
+    const lastTs = this.recentEventFingerprints.get(fp);
+    if (lastTs && now - lastTs < windowMs) {
+      this.diagnostics.duplicatesBlocked += 1;
+      this.log(`Suppressed duplicate event "${eventName}" within ${windowMs}ms window.`);
+      return true;
+    }
+    this.recentEventFingerprints.set(fp, now);
+    return false;
+  }
+
+  private bindBrowserLifecycle(): void {
+    if (this.lifecycleBound || typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    this.lifecycleBound = true;
+
+    const handleRouteChange = () => {
+      if (!this.connected || !this.autoTrackPageViews) return;
+      const nextPath = this.getCurrentPath();
+      if (nextPath !== this.currentPath) {
+        this.flushPageDuration('spa_navigation');
+        void this.trackPageView({ trigger: 'spa_navigation' });
+      }
+    };
+
+    if (typeof window.history !== 'undefined') {
+      const origPush = window.history.pushState.bind(window.history);
+      const origReplace = window.history.replaceState.bind(window.history);
+
+      window.history.pushState = (...args: Parameters<History['pushState']>) => {
+        origPush(...args);
+        handleRouteChange();
+      };
+      window.history.replaceState = (...args: Parameters<History['replaceState']>) => {
+        origReplace(...args);
+        handleRouteChange();
+      };
+      window.addEventListener('popstate', handleRouteChange);
+    }
+
+    if (this.autoTrackExit) {
+      const onHideOrExit = () => {
+        if (!this.connected) return;
+        this.flushPageExit('page_hide');
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          onHideOrExit();
+        }
+      });
+      window.addEventListener('pagehide', onHideOrExit);
+    }
+  }
+
   public async init(
     publishableKey?: string,
     options?: FeedbackLabOptions
@@ -89,6 +221,7 @@ export class FeedbackLabClient {
       return { connected: false, error: err };
     }
 
+<<<<<<< HEAD
     this.publishableKey = resolvedKey;
     this.apiHost = (
       options?.apiHost ||
@@ -97,36 +230,107 @@ export class FeedbackLabClient {
       'http://localhost:4000'
     ).replace(/\/$/, '');
     this.debug = options?.debug !== undefined ? Boolean(options.debug) : this.debug;
+=======
+    const resolvedHost = (
+      options?.apiHost ||
+      (typeof process !== 'undefined' && process.env?.FEEDBACKLAB_API_URL) ||
+      'http://localhost:4000'
+    ).replace(/\/$/, '');
+    const cacheKey = `${publishableKey}::${resolvedHost}::${this.getOrigin()}`;
+
+    // Deduplicate concurrent or repeated StrictMode init() calls for same key/host
+    if (this.initPromise && this.initCacheKey === cacheKey) {
+      return this.initPromise;
+    }
+    if (this.connected && this.initCacheKey === cacheKey && this.sessionManager.getSessionId()) {
+      return {
+        connected: true,
+        projectId: this.projectId || undefined,
+        environment: this.environment || undefined,
+      };
+    }
+
+    this.publishableKey = publishableKey;
+    this.apiHost = resolvedHost;
+    this.debug = Boolean(options?.debug);
+    this.autoTrackPageViews = options?.autoTrackPageViews !== undefined ? options.autoTrackPageViews : typeof window !== 'undefined';
+    this.autoTrackExit = options?.autoTrackExit !== undefined ? options.autoTrackExit : typeof window !== 'undefined';
+    this.sessionTimeoutMs = (options?.sessionTimeoutMinutes || 30) * 60 * 1000;
+    this.maxRetries = options?.maxRetries !== undefined ? Math.max(0, options.maxRetries) : 2;
+>>>>>>> 99f1bd1 (silent user intelligence)
     this.initialized = true;
+    this.initCacheKey = cacheKey;
 
     this.log(`Initializing SDK v${this.version} with key: ${resolvedKey.substring(0, 10)}...`);
 
-    try {
-      const origin = this.getOrigin();
-      const res = await fetch(`${this.apiHost}/api/v1/sdk/validate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-FeedbackLab-Origin': origin,
-        },
-        body: JSON.stringify({
-          publishableKey: this.publishableKey,
-          origin,
-          sdkVersion: this.version,
-        }),
-      });
+    this.initPromise = (async () => {
+      try {
+        const origin = this.getOrigin();
+        const res = await fetch(`${this.apiHost}/api/v1/sdk/validate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FeedbackLab-Origin': origin,
+          },
+          body: JSON.stringify({
+            publishableKey: this.publishableKey,
+            origin,
+            sdkVersion: this.version,
+          }),
+        });
 
-      const json: ApiResponse<SdkValidateResponse> = await res.json();
+        const json: ApiResponse<SdkValidateResponse> = await res.json();
 
-      if (!res.ok || !json.success) {
-        const errMsg = json.success ? 'Validation failed' : json.error.message;
-        const errCode = json.success ? 'UNKNOWN' : json.error.code;
-        this.lastError = `[${errCode}] ${errMsg}`;
+        if (!res.ok || !json.success) {
+          const errMsg = json.success ? 'Validation failed' : json.error.message;
+          const errCode = json.success ? 'UNKNOWN' : json.error.code;
+          this.lastError = `[${errCode}] ${errMsg}`;
+          this.connected = false;
+          this.logError(`Connection failed: [${errCode}] ${errMsg}`);
+          return { connected: false, error: this.lastError };
+        }
+
+        const data = json.data;
+        this.connected = true;
+        this.projectId = data.projectId;
+        this.projectName = data.projectName;
+        this.environmentId = data.environmentId;
+        this.environment = data.environment;
+        this.lastError = null;
+        this.diagnostics.lastSyncAt = new Date().toISOString();
+
+        this.log('Connected successfully:', {
+          project: this.projectName,
+          environment: this.environment,
+        });
+
+        if (options?.autoStartSession !== false) {
+          await this.startSession();
+        }
+
+        this.bindBrowserLifecycle();
+
+        if (this.autoTrackPageViews && typeof window !== 'undefined') {
+          await this.trackPageView({ trigger: 'init' });
+        }
+
+        return {
+          connected: true,
+          projectId: this.projectId,
+          environment: this.environment,
+        };
+      } catch (e: any) {
+        const err = `Network/Connection error contacting FeedbackLab API: ${e.message}`;
+        this.lastError = err;
         this.connected = false;
-        this.logError(`Connection failed: [${errCode}] ${errMsg}`);
-        return { connected: false, error: this.lastError };
+        this.logError(err);
+        return { connected: false, error: err };
+      } finally {
+        this.initPromise = null;
       }
+    })();
 
+<<<<<<< HEAD
       const data = json.data;
       this.connected = true;
       this.projectId = data.projectId;
@@ -159,52 +363,84 @@ export class FeedbackLabClient {
       this.logError(err);
       return { connected: false, error: err };
     }
+=======
+    return this.initPromise;
+>>>>>>> 99f1bd1 (silent user intelligence)
   }
 
-  public async startSession(): Promise<string | null> {
+  public async startSession(forceNew = false): Promise<string | null> {
     if (!this.publishableKey) {
       this.logError('Cannot start session: SDK is not initialized.');
       return null;
     }
 
-    try {
-      const origin = this.getOrigin();
-      const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : undefined;
-
-      const res = await fetch(`${this.apiHost}/api/v1/sdk/session`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-FeedbackLab-Origin': origin,
-        },
-        body: JSON.stringify({
-          publishableKey: this.publishableKey,
-          anonymousId: this.sessionManager.getAnonymousId(),
-          userId: this.sessionManager.getUserId() || undefined,
-          origin,
-          userAgent,
-          sdkVersion: this.version,
-        }),
-      });
-
-      const json: ApiResponse<SdkSessionResponse> = await res.json();
-
-      if (res.ok && json.success) {
-        const sessionId = json.data.sessionId;
-        this.sessionManager.setSessionId(sessionId);
-        this.log('Session established:', sessionId);
-        return sessionId;
-      } else {
-        const err = json.success ? 'Session failed' : json.error.message;
-        this.lastError = err;
-        this.logError('Session establishment failed:', err);
-        return null;
+    const scope = this.getSessionScope();
+    if (!forceNew && this.sessionManager.isSessionValidForScope(scope, this.sessionTimeoutMs)) {
+      const existing = this.sessionManager.getSessionId();
+      if (existing) {
+        this.sessionManager.touchSession();
+        this.log('Reusing active session:', existing);
+        return existing;
       }
-    } catch (e: any) {
-      this.lastError = e.message;
-      this.logError('Session error:', e.message);
-      return null;
     }
+
+    if (!forceNew && this.sessionPromise) {
+      return this.sessionPromise;
+    }
+
+    this.sessionPromise = (async () => {
+      try {
+        const origin = this.getOrigin();
+        const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : undefined;
+        const existingSessionId = !forceNew ? this.sessionManager.getSessionId() : null;
+
+        const res = await fetch(`${this.apiHost}/api/v1/sdk/session`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FeedbackLab-Origin': origin,
+          },
+          body: JSON.stringify({
+            publishableKey: this.publishableKey,
+            sessionId: existingSessionId || undefined,
+            forceNew: forceNew || undefined,
+            anonymousId: this.sessionManager.getAnonymousId(),
+            userId: this.sessionManager.getUserId() || undefined,
+            origin,
+            userAgent,
+            sdkVersion: this.version,
+          }),
+        });
+
+        const json: ApiResponse<SdkSessionResponse> = await res.json();
+
+        if (res.ok && json.success) {
+          const sessionId = json.data.sessionId;
+          this.sessionManager.setSessionId(sessionId, scope);
+          this.diagnostics.lastSyncAt = new Date().toISOString();
+          this.log('Session established:', sessionId);
+          return sessionId;
+        } else {
+          const err = json.success ? 'Session failed' : json.error.message;
+          this.lastError = err;
+          this.logError('Session establishment failed:', err);
+          return null;
+        }
+      } catch (e: any) {
+        this.lastError = e.message;
+        this.logError('Session error:', e.message);
+        return null;
+      } finally {
+        this.sessionPromise = null;
+      }
+    })();
+
+    return this.sessionPromise;
+  }
+
+  public async resetSession(): Promise<string | null> {
+    this.sessionManager.clearSession();
+    return this.startSession(true);
   }
 
   public async identify(userId: string, traits?: Record<string, unknown>): Promise<boolean> {
@@ -233,11 +469,13 @@ export class FeedbackLabClient {
           anonymousId: this.sessionManager.getAnonymousId(),
           userId,
           traits: traits || {},
+          origin,
         }),
       });
 
       const json = await res.json();
       if (res.ok && json.success) {
+        this.diagnostics.lastSyncAt = new Date().toISOString();
         this.log(`Identified user "${userId}" with traits:`, traits);
         return true;
       } else {
@@ -252,7 +490,11 @@ export class FeedbackLabClient {
     }
   }
 
-  public async track(eventName: string, properties?: Record<string, unknown>): Promise<boolean> {
+  public async track(
+    eventName: string,
+    properties?: Record<string, unknown>,
+    options?: TrackOptions
+  ): Promise<boolean> {
     if (!this.publishableKey) {
       this.logError(`Cannot track "${eventName}": SDK is not initialized.`);
       return false;
@@ -262,36 +504,156 @@ export class FeedbackLabClient {
       return false;
     }
 
-    this.lastEvent = eventName;
-    this.log(`Tracking event: "${eventName}"`, properties);
-
-    try {
-      const origin = this.getOrigin();
-      const res = await fetch(`${this.apiHost}/api/v1/events`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-FeedbackLab-Origin': origin,
-        },
-        body: JSON.stringify({
-          publishableKey: this.publishableKey,
-          sessionId: this.sessionManager.getSessionId() || undefined,
-          anonymousId: this.sessionManager.getAnonymousId(),
-          userId: this.sessionManager.getUserId() || undefined,
-          eventName,
-          properties: properties || {},
-          origin,
-          timestamp: new Date().toISOString(),
-        }),
-      });
-
-      const json = await res.json();
-      return res.ok && json.success;
-    } catch (e: any) {
-      this.lastError = e.message;
-      this.logError('Track event error:', e.message);
-      return false;
+    const enrichedProps: Record<string, unknown> = {
+      ...(properties || {}),
+    };
+    if (typeof window !== 'undefined' && window.location) {
+      if (!enrichedProps.path) enrichedProps.path = this.getCurrentPath();
+      if (!enrichedProps.url) enrichedProps.url = window.location.href;
     }
+    if (typeof document !== 'undefined' && !enrichedProps.title && document.title) {
+      enrichedProps.title = document.title;
+    }
+
+    const dedupeWindowMs =
+      options?.dedupeWindowMs !== undefined
+        ? options.dedupeWindowMs
+        : eventName === 'page_viewed'
+        ? 1500
+        : 400;
+
+    if (this.isDuplicateFingerprint(eventName, enrichedProps, dedupeWindowMs)) {
+      return true;
+    }
+
+    // Ensure session exists before sending event when possible
+    if (!this.sessionManager.getSessionId() && !options?.keepalive) {
+      await this.startSession();
+    }
+
+    const eventId = options?.eventId || `evt_${generateSdkUUID()}`;
+    const origin = this.getOrigin();
+    const payload = {
+      publishableKey: this.publishableKey,
+      eventId,
+      sessionId: this.sessionManager.getSessionId() || undefined,
+      anonymousId: this.sessionManager.getAnonymousId(),
+      userId: this.sessionManager.getUserId() || undefined,
+      eventName,
+      properties: enrichedProps,
+      origin,
+      timestamp: new Date().toISOString(),
+    };
+
+    this.lastEvent = eventName;
+    this.diagnostics.eventsSent += 1;
+    this.sessionManager.touchSession();
+    this.log(`Tracking event "${eventName}" (${eventId})`, enrichedProps);
+
+    const attempts = options?.keepalive ? 1 : this.maxRetries + 1;
+
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) {
+        this.diagnostics.queuedRetries += 1;
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+
+      try {
+        const res = await fetch(`${this.apiHost}/api/v1/events`, {
+          method: 'POST',
+          keepalive: Boolean(options?.keepalive),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FeedbackLab-Origin': origin,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        let json: any = null;
+        try {
+          json = await res.json();
+        } catch {
+          json = null;
+        }
+
+        if (res.ok && json?.success) {
+          this.diagnostics.eventsSucceeded += 1;
+          this.diagnostics.lastSyncAt = new Date().toISOString();
+          this.lastError = null;
+          return true;
+        }
+
+        const errMsg = json?.error?.message || `HTTP ${res.status}`;
+        // Do not retry 4xx client validation/origin errors
+        if (res.status >= 400 && res.status < 500) {
+          this.recordFailure(eventName, errMsg);
+          this.logError(`Event "${eventName}" rejected:`, errMsg);
+          return false;
+        }
+
+        if (attempt === attempts - 1) {
+          this.recordFailure(eventName, errMsg);
+          this.logError(`Event "${eventName}" failed after retries:`, errMsg);
+          return false;
+        }
+      } catch (e: any) {
+        if (attempt === attempts - 1) {
+          this.recordFailure(eventName, e?.message || 'Network error');
+          this.logError('Track event network error:', e?.message);
+          return false;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  public async trackPageView(customProps?: Record<string, unknown>): Promise<boolean> {
+    const path = (customProps?.path as string) || this.getCurrentPath();
+    if (this.currentPath && this.currentPath !== path) {
+      this.previousPath = this.currentPath;
+    }
+    this.currentPath = path;
+    this.currentPageEnteredAt = Date.now();
+
+    return this.track('page_viewed', {
+      path,
+      previousPath: this.previousPath || undefined,
+      referrer: typeof document !== 'undefined' ? document.referrer || undefined : undefined,
+      ...(customProps || {}),
+    });
+  }
+
+  public flushPageDuration(reason = 'navigation'): void {
+    if (!this.currentPath || !this.currentPageEnteredAt || !this.connected) return;
+    const durationSeconds = Math.max(1, Math.round((Date.now() - this.currentPageEnteredAt) / 1000));
+    void this.track(
+      'page_duration',
+      {
+        path: this.currentPath,
+        previousPath: this.previousPath || undefined,
+        durationSeconds,
+        reason,
+      },
+      { keepalive: true, dedupeWindowMs: 1200 }
+    );
+  }
+
+  public flushPageExit(reason = 'page_unload'): void {
+    if (!this.currentPath || !this.connected) return;
+    const durationSeconds = this.currentPageEnteredAt
+      ? Math.max(1, Math.round((Date.now() - this.currentPageEnteredAt) / 1000))
+      : 0;
+    void this.track(
+      'page_exited',
+      {
+        path: this.currentPath,
+        previousPath: this.previousPath || undefined,
+        durationSeconds,
+        exitReason: reason,
+      },
+      { keepalive: true, dedupeWindowMs: 1500 }
+    );
   }
 
   public async showForm(formIdOrSlug: string, context?: FormContext): Promise<boolean> {
@@ -303,11 +665,14 @@ export class FeedbackLabClient {
     try {
       this.log(`Fetching form: "${formIdOrSlug}"...`);
       const origin = this.getOrigin();
-      const res = await fetch(`${this.apiHost}/api/v1/forms/${encodeURIComponent(formIdOrSlug)}?key=${encodeURIComponent(this.publishableKey)}`, {
-        headers: {
-          'X-FeedbackLab-Origin': origin,
-        },
-      });
+      const res = await fetch(
+        `${this.apiHost}/api/v1/forms/${encodeURIComponent(formIdOrSlug)}?key=${encodeURIComponent(this.publishableKey)}`,
+        {
+          headers: {
+            'X-FeedbackLab-Origin': origin,
+          },
+        }
+      );
 
       const json: ApiResponse<FormDto> = await res.json();
       if (!res.ok || !json.success) {
@@ -318,9 +683,17 @@ export class FeedbackLabClient {
 
       const form = json.data;
 
-      // Track feedback_opened
+      // Track both feedback_form_viewed and feedback_opened cleanly
+      await this.track('feedback_form_viewed', {
+        formId: form.id,
+        formSlug: form.slug,
+        formName: form.name,
+        path: this.getCurrentPath(),
+        context: context || {},
+      });
       await this.track('feedback_opened', {
         formId: form.id,
+        formSlug: form.slug,
         formName: form.name,
         context: context || {},
       });
@@ -388,6 +761,7 @@ export class FeedbackLabClient {
       const json = await res.json();
       if (res.ok && json.success) {
         this.log('Response submitted successfully for form:', formId);
+<<<<<<< HEAD
         await this.track('feedback_submitted', {
           formId,
           responseId: json.data?.responseId,
@@ -403,6 +777,15 @@ export class FeedbackLabClient {
           aiStatus: aiFu?.aiStatus,
           aiWarning: aiFu?.aiWarning || null,
         };
+=======
+        // Backend /api/v1/responses records feedback_submitted; update SDK diagnostics without duplicating
+        this.lastEvent = 'feedback_submitted';
+        this.diagnostics.eventsSent += 1;
+        this.diagnostics.eventsSucceeded += 1;
+        this.diagnostics.lastSyncAt = new Date().toISOString();
+        this.sessionManager.touchSession();
+        return true;
+>>>>>>> 99f1bd1 (silent user intelligence)
       } else {
         this.logError('Failed to submit response:', json.error?.message);
         return { ok: false };
@@ -624,6 +1007,13 @@ export class FeedbackLabClient {
     };
   }
 
+  public getDiagnostics(): SdkDiagnostics {
+    return {
+      ...this.diagnostics,
+      recentFailures: [...this.diagnostics.recentFailures],
+    };
+  }
+
   public getStatus(): SdkStatus {
     return {
       initialized: this.initialized,
@@ -637,6 +1027,7 @@ export class FeedbackLabClient {
       lastEvent: this.lastEvent,
       lastError: this.lastError,
       version: this.version,
+      diagnostics: this.getDiagnostics(),
     };
   }
 }

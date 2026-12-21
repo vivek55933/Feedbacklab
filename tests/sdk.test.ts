@@ -12,9 +12,12 @@ describe('FeedbackLab Client SDK Unit Tests', () => {
     const status = client.getStatus();
     expect(status.initialized).toBe(false);
     expect(status.connected).toBe(false);
-    expect(status.version).toBe('1.0.0');
+    expect(status.version).toBe('1.1.0');
     expect(status.anonymousId).toBeDefined();
     expect(status.publishableKey).toBeNull();
+    expect(status.diagnostics).toBeDefined();
+    expect(status.diagnostics?.eventsSent).toBe(0);
+    expect(status.diagnostics?.duplicatesBlocked).toBe(0);
   });
 
   it('should reject invalid key formats without pk_ prefix', async () => {

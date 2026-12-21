@@ -3,6 +3,7 @@ const API_BASE = '/api/v1';
 export async function fetchApi<T = any>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
   const res = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -103,6 +104,44 @@ export const api = {
   },
   analyzeForm: (projectId: string, formId: string) =>
     fetchApi<any>(`/projects/${projectId}/forms/${formId}/analyze`, { method: 'POST' }),
+
+  // Silent Users Intelligence
+  getSilentUsersIntelligence: (
+    projectId: string,
+    environmentId: string,
+    params?: {
+      days?: number;
+      minSessionSeconds?: number;
+      minPageViews?: number;
+      frequencyCapDays?: number;
+      activeTimeoutMinutes?: number;
+      website?: string;
+      segment?: string;
+      activeEvents?: string;
+      inviteEvents?: string;
+      errorEvents?: string;
+    }
+  ) => {
+    const query = new URLSearchParams({ environmentId });
+    if (params?.days) query.set('days', String(params.days));
+    if (params?.minSessionSeconds !== undefined) query.set('minSessionSeconds', String(params.minSessionSeconds));
+    if (params?.minPageViews !== undefined) query.set('minPageViews', String(params.minPageViews));
+    if (params?.frequencyCapDays !== undefined) query.set('frequencyCapDays', String(params.frequencyCapDays));
+    if (params?.activeTimeoutMinutes !== undefined) query.set('activeTimeoutMinutes', String(params.activeTimeoutMinutes));
+    if (params?.website) query.set('website', params.website);
+    if (params?.segment) query.set('segment', params.segment);
+    if (params?.activeEvents) query.set('activeEvents', params.activeEvents);
+    if (params?.inviteEvents) query.set('inviteEvents', params.inviteEvents);
+    if (params?.errorEvents) query.set('errorEvents', params.errorEvents);
+    return fetchApi<any>(`/projects/${projectId}/analytics/silent-users?${query.toString()}`);
+  },
+  analyzeSilentUsers: (projectId: string, payload: Record<string, any>) =>
+    fetchApi<any>(`/projects/${projectId}/analytics/silent-users/analyze`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSilentUsersStreamUrl: (projectId: string, environmentId: string) =>
+    `/api/v1/projects/${projectId}/events/stream?environmentId=${encodeURIComponent(environmentId)}`,
 
   // Webhooks
   getWebhooks: (projectId: string, environmentId?: string) =>

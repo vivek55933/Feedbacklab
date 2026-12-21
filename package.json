@@ -7,7 +7,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspaces",
+    "dev": "node scripts/dev.js",
     "dev:api": "npm --workspace=@feedbacklab/api run dev",
     "dev:dashboard": "npm --workspace=@feedbacklab/dashboard run dev",
     "dev:demo": "npm --workspace=@feedbacklab/demo-website run dev",

@@ -34,6 +34,26 @@ interface AppContextType {
   refreshProjects: () => Promise<void>;
   createProjectModalOpen: boolean;
   setCreateProjectModalOpen: (open: boolean) => void;
+  pendingTargetingHint: {
+    segmentKey?: string;
+    segmentLabel?: string;
+    triggerEvent?: string;
+    pagePattern?: string;
+    deviceTarget?: 'all' | 'desktop' | 'mobile' | 'tablet';
+    suggestedQuestion?: string;
+    suggestedOptions?: string[];
+  } | null;
+  setPendingTargetingHint: (
+    hint: {
+      segmentKey?: string;
+      segmentLabel?: string;
+      triggerEvent?: string;
+      pagePattern?: string;
+      deviceTarget?: 'all' | 'desktop' | 'mobile' | 'tablet';
+      suggestedQuestion?: string;
+      suggestedOptions?: string[];
+    } | null
+  ) => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -47,6 +67,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedResponseId, setSelectedResponseIdState] = useState<string | null>(null);
   const [selectedFormId, setSelectedFormIdState] = useState<string | null>(null);
   const [createProjectModalOpen, setCreateProjectModalOpen] = useState(false);
+  const [pendingTargetingHint, setPendingTargetingHint] = useState<AppContextType['pendingTargetingHint']>(null);
 
   // Sync route on initial mount
   useEffect(() => {
@@ -154,6 +175,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         refreshProjects: fetchProjects,
         createProjectModalOpen,
         setCreateProjectModalOpen,
+        pendingTargetingHint,
+        setPendingTargetingHint,
       }}
     >
       {children}

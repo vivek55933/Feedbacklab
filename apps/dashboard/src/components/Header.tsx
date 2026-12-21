@@ -19,7 +19,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="h-16 border-b border-slate-800/80 bg-[#0d1322]/80 backdrop-blur-md px-6 flex items-center justify-between shrink-0 select-none z-10">
+    <header className="min-h-16 py-2 border-b border-slate-800/80 bg-[#0d1322]/80 backdrop-blur-md px-4 md:px-6 flex flex-wrap items-center justify-between gap-3 shrink-0 select-none z-10">
       {/* Project & Environment Selectors */}
       <div className="flex items-center gap-4">
         {/* Project Selector */}

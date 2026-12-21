@@ -15,18 +15,30 @@ import {
   Sparkles,
   RefreshCw,
   BarChart3,
+  Target,
+  Globe,
+  X,
 } from 'lucide-react';
 import { FormBuilder } from './FormBuilder';
 import { FormAnalytics } from './FormAnalytics';
 import FeedbackLab from '@feedbacklab/web-sdk';
 
 export const Forms: React.FC = () => {
-  const { currentProject, currentEnvironment, selectedFormId, setSelectedFormId, setSelectedResponseId } = useApp();
+  const {
+    currentProject,
+    currentEnvironment,
+    selectedFormId,
+    setSelectedFormId,
+    setSelectedResponseId,
+    pendingTargetingHint,
+    setPendingTargetingHint,
+  } = useApp();
   const [forms, setForms] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isBuilderOpen, setIsBuilderOpen] = useState<boolean>(false);
   const [editingForm, setEditingForm] = useState<any | null>(null);
+  const [openTargetingOnEdit, setOpenTargetingOnEdit] = useState<boolean>(false);
 
   const fetchForms = async () => {
     if (!currentProject || !currentEnvironment) return;
@@ -86,9 +98,13 @@ export const Forms: React.FC = () => {
     return (
       <FormBuilder
         initialForm={editingForm}
+        defaultExpandTargeting={openTargetingOnEdit}
+        targetingHint={pendingTargetingHint}
+        onClearTargetingHint={() => setPendingTargetingHint(null)}
         onClose={() => {
           setIsBuilderOpen(false);
           setEditingForm(null);
+          setOpenTargetingOnEdit(false);
           fetchForms();
         }}
       />
@@ -97,17 +113,55 @@ export const Forms: React.FC = () => {
 
   return (
     <div className="space-y-8 animate-fadeIn text-slate-100">
+      {pendingTargetingHint && (
+        <div className="rounded-2xl bg-teal-950/40 border border-teal-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-xl bg-teal-500/15 text-teal-400 border border-teal-500/20 shrink-0">
+              <Target className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Silent Users Targeting Context: {pendingTargetingHint.segmentLabel || pendingTargetingHint.segmentKey}
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Select an existing form below using <span className="text-teal-300 font-semibold">Website Integration &amp; Targeting</span>, or create a new targeted form pre-filled with this segment&apos;s trigger rules.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => {
+                setEditingForm(null);
+                setOpenTargetingOnEdit(true);
+                setIsBuilderOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold transition-colors"
+            >
+              Create Targeted Form
+            </button>
+            <button
+              onClick={() => setPendingTargetingHint(null)}
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80"
+              title="Dismiss hint"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-white tracking-tight">Feedback Forms</h2>
           <p className="text-sm text-slate-400 mt-1">
-            Create and manage feedback forms that can be triggered in-app via SDK or shared via public links.
+            Create forms, configure website targeting campaigns, and trigger them in-app via SDK or public links.
           </p>
         </div>
         <button
           onClick={() => {
             setEditingForm(null);
+            setOpenTargetingOnEdit(false);
             setIsBuilderOpen(true);
           }}
           className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg shadow-indigo-500/25 transition-all"
@@ -208,6 +262,23 @@ export const Forms: React.FC = () => {
                     <p className="text-xs text-slate-400 mt-2 line-clamp-2">{form.description}</p>
                   )}
 
+                  {form.settings?.targeting?.enabled && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-300 border border-teal-500/30 font-semibold">
+                        <Globe className="w-3 h-3" />
+                        Campaign {form.settings.targeting.campaignStatus || 'active'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-900 text-slate-300 border border-slate-800 font-mono">
+                        {form.settings.targeting.triggerEvent || 'page_viewed'}
+                      </span>
+                      {form.settings.targeting.websiteDomain && form.settings.targeting.websiteDomain !== '*' && (
+                        <span className="px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 border border-slate-800 truncate max-w-[180px]">
+                          {form.settings.targeting.websiteDomain}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {/* Form Metadata Stats */}
                   <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-800/80">
                     <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
@@ -233,6 +304,19 @@ export const Forms: React.FC = () => {
 
                 {/* Integrations & Links Actions */}
                 <div className="mt-6 space-y-2 pt-4 border-t border-slate-800/80">
+                  {/* Website Integration & Targeting */}
+                  <button
+                    onClick={() => {
+                      setEditingForm(form);
+                      setOpenTargetingOnEdit(true);
+                      setIsBuilderOpen(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-xs font-semibold text-teal-300 transition-colors"
+                  >
+                    <Target className="w-3.5 h-3.5" />
+                    <span>Website Integration &amp; Targeting</span>
+                  </button>
+
                   {/* View Analytics Button */}
                   <button
                     onClick={() => setSelectedFormId(form.id)}

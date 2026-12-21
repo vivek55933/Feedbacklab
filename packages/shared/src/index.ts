@@ -84,18 +84,37 @@ export interface FormTheme {
   position?: 'bottom-right' | 'bottom-left' | 'center' | 'top-right';
 }
 
+export interface FormTargetingConfig {
+  enabled?: boolean;
+  websiteDomain?: string;
+  targetSegments?: string[];
+  triggerEvent?: string;
+  pagePattern?: string;
+  deviceTarget?: 'all' | 'desktop' | 'mobile' | 'tablet';
+  frequencyDays?: number;
+  delaySeconds?: number;
+  minPageViews?: number;
+  campaignStatus?: 'active' | 'paused' | 'draft';
+  baselineSnapshot?: Record<string, unknown>;
+}
+
 export interface FormSettings {
   allowMultipleResponses?: boolean;
   showBranding?: boolean;
   thankYouTitle?: string;
   thankYouMessage?: string;
   autoCloseDelay?: number; // ms
+<<<<<<< HEAD
   // Campaign-level AI Conversational Follow-Up configuration
   aiFollowUpEnabled?: boolean;
   aiMaxFollowUps?: number;
   aiFollowUpBehavior?: 'smart' | 'low_score_and_vague' | 'always_when_vague' | 'include_positive';
   aiLanguage?: string;
   aiObjective?: string;
+=======
+  targeting?: FormTargetingConfig;
+  [key: string]: unknown;
+>>>>>>> 99f1bd1 (silent user intelligence)
 }
 
 export interface FormDto {
@@ -196,6 +215,7 @@ export interface IdentifyResponse {
 
 export interface TrackEventRequest {
   publishableKey: string;
+  eventId?: string;
   sessionId?: string;
   anonymousId: string;
   userId?: string;
@@ -209,6 +229,7 @@ export interface TrackEventResponse {
   eventId: string;
   eventName: string;
   timestamp: string;
+  deduplicated?: boolean;
 }
 
 export interface SubmitResponseRequest {
@@ -323,7 +344,25 @@ export interface FeedbackLabOptions {
   apiHost?: string;
   debug?: boolean;
   autoStartSession?: boolean;
+  autoTrackPageViews?: boolean;
+  autoTrackExit?: boolean;
+  sessionTimeoutMinutes?: number;
+  maxRetries?: number;
   theme?: FormTheme;
+}
+
+export interface SdkDiagnostics {
+  eventsSent: number;
+  eventsSucceeded: number;
+  eventsFailed: number;
+  duplicatesBlocked: number;
+  queuedRetries: number;
+  lastSyncAt: string | null;
+  recentFailures: Array<{
+    eventName: string;
+    error: string;
+    timestamp: string;
+  }>;
 }
 
 export interface SdkStatus {
@@ -338,6 +377,7 @@ export interface SdkStatus {
   lastEvent: string | null;
   lastError: string | null;
   version: string;
+  diagnostics?: SdkDiagnostics;
 }
 
 // AI Conversational Follow-Up Types
