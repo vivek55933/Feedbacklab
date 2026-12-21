@@ -664,9 +664,32 @@ export const ResponseIntelligence: React.FC<ResponseIntelligenceProps> = ({
                         Sentiment: <strong>{data.aiFollowUp.analysis.sentiment}</strong>
                       </span>
                     )}
+                    {data.aiFollowUp.analysis.severity && (
+                      <span
+                        className={`px-2 py-0.5 rounded border uppercase font-bold text-[10px] ${
+                          data.aiFollowUp.analysis.severity === 'critical'
+                            ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                            : data.aiFollowUp.analysis.severity === 'high'
+                            ? 'bg-orange-500/20 border-orange-500/40 text-orange-300'
+                            : data.aiFollowUp.analysis.severity === 'medium'
+                            ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        Severity: {data.aiFollowUp.analysis.severity}
+                      </span>
+                    )}
                     {data.aiFollowUp.analysis.actionability && (
                       <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
-                        Actionability: <strong>{data.aiFollowUp.analysis.actionability}</strong>
+                        Actionability:{' '}
+                        {data.aiFollowUp.analysis.initialActionability &&
+                        data.aiFollowUp.analysis.initialActionability !== data.aiFollowUp.analysis.actionability ? (
+                          <strong className="text-emerald-300">
+                            {data.aiFollowUp.analysis.initialActionability} → {data.aiFollowUp.analysis.actionability}
+                          </strong>
+                        ) : (
+                          <strong>{data.aiFollowUp.analysis.actionability}</strong>
+                        )}
                       </span>
                     )}
                     {typeof data.aiFollowUp.analysis.confidence === 'number' && (
@@ -675,6 +698,22 @@ export const ResponseIntelligence: React.FC<ResponseIntelligenceProps> = ({
                       </span>
                     )}
                   </div>
+                  {(data.aiFollowUp.analysis.missingContext || data.aiFollowUp.analysis.suggestedAction) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2">
+                      {data.aiFollowUp.analysis.missingContext && (
+                        <div className="bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2 text-xs">
+                          <div className="text-[10px] font-bold uppercase text-slate-400">Missing Context Identified</div>
+                          <p className="text-slate-200 mt-0.5">{data.aiFollowUp.analysis.missingContext}</p>
+                        </div>
+                      )}
+                      {data.aiFollowUp.analysis.suggestedAction && (
+                        <div className="bg-emerald-950/30 border border-emerald-500/25 rounded-lg px-3 py-2 text-xs">
+                          <div className="text-[10px] font-bold uppercase text-emerald-400">Recommended Action</div>
+                          <p className="text-slate-100 mt-0.5">{data.aiFollowUp.analysis.suggestedAction}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -689,6 +728,18 @@ export const ResponseIntelligence: React.FC<ResponseIntelligenceProps> = ({
                         <p className="text-sm text-white font-medium">{fu.question}</p>
                         {fu.reason && (
                           <p className="text-[11px] text-slate-400 mt-1">Why asked: {fu.reason}</p>
+                        )}
+                        {Array.isArray(fu.suggestedReplies) && fu.suggestedReplies.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-2">
+                            {fu.suggestedReplies.map((chip: string) => (
+                              <span
+                                key={chip}
+                                className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-500/10 border border-indigo-500/25 text-indigo-300"
+                              >
+                                {chip}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
 

@@ -67,13 +67,83 @@ export function isDuplicateQuestion(candidate: string, previousQuestions: string
         if (prevTokens.has(tok)) overlap++;
       }
       const union = new Set([...candTokens, ...prevTokens]).size;
-      if (union > 0 && overlap / union >= 0.75) {
+      if (union > 0 && overlap / union >= 0.72) {
         return true;
       }
     }
   }
 
   return false;
+}
+
+/**
+ * Detects generic live-support chatbot greetings that shouldn't appear in feedback forms.
+ */
+export function isGenericChatbotQuestion(question: string): boolean {
+  const q = normalizeQuestion(question);
+  return (
+    /^hi there/.test(q) ||
+    /how can (i|we) help( you)?( today)?\b/.test(q) ||
+    /how may (i|we) assist/.test(q) ||
+    /what can (i|we) do for you/.test(q) ||
+    /what can (i|we) help you with/.test(q)
+  );
+}
+
+/**
+ * Trims multi-question responses down to a single crisp question (first interrogative sentence).
+ */
+export function ensureSingleQuestion(raw: string, maxLen = 190): string {
+  const clean = sanitizeUserText(raw, 400).replace(/\s+/g, ' ');
+  if (!clean) return '';
+
+  // Keep only up to the first question mark if multiple distinct questions are concatenated
+  const firstQMark = clean.indexOf('?');
+  if (firstQMark !== -1 && clean.indexOf('?', firstQMark + 1) !== -1) {
+    const first = clean.slice(0, firstQMark + 1).trim();
+    if (first.length >= 12) {
+      return first.slice(0, maxLen);
+    }
+  }
+
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 3).trim()}...` : clean;
+}
+
+/**
+ * Detects empty, punctuation-only, or obvious test noise text submissions
+ * so we avoid wasting LLM calls or inventing chatbot greetings.
+ */
+export function isPureNoiseText(text: string): boolean {
+  const cleaned = text.trim().toLowerCase();
+  if (!cleaned) return true;
+  if (/^[^a-z0-9]+$/.test(cleaned)) return true; // punctuation/symbols only
+  if (/^(\d+|asdf[a-z]*|qwer[a-z]*|zxcv[a-z]*|hjkl+|test+|testing|xyz+|abc+|n\/a|na|none|nil|hi|hello|hey|yo|sup|\.+)$/.test(cleaned)) {
+    return true;
+  }
+  if (/(.)\1{5,}/.test(cleaned)) return true; // repeated single character spam e.g. "aaaaaa"
+  return false;
+}
+
+/**
+ * Sanitizes and deduplicates contextual quick-reply chips (2-4 short taps).
+ */
+export function sanitizeSuggestedReplies(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const clean = sanitizeUserText(item, 44).replace(/[\r\n]+/g, ' ').trim();
+    if (clean.length < 2) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 4) break;
+  }
+
+  return out;
 }
 
 /**
@@ -103,6 +173,7 @@ export function extractJsonObject(rawText: string): unknown {
 
 const SentimentEnum = z.enum(['Positive', 'Neutral', 'Negative', 'Mixed']);
 const ActionabilityEnum = z.enum(['High', 'Medium', 'Low']);
+const SeverityEnum = z.enum(['low', 'medium', 'high', 'critical']);
 
 function normalizeSentiment(val: unknown): 'Positive' | 'Neutral' | 'Negative' | 'Mixed' {
   const s = String(val || '').trim().toLowerCase();
@@ -120,18 +191,54 @@ function normalizeActionability(val: unknown): 'High' | 'Medium' | 'Low' {
   return 'Low';
 }
 
+function normalizeSeverity(val: unknown): 'low' | 'medium' | 'high' | 'critical' {
+  const s = String(val || '').trim().toLowerCase();
+  if (s === 'critical' || s === 'blocker' || s === 'urgent') return 'critical';
+  if (s === 'high' || s === 'major') return 'high';
+  if (s === 'medium' || s === 'med' || s === 'moderate') return 'medium';
+  return 'low';
+}
+
 export const InitialAnalysisSchema = z.object({
   needsFollowUp: z.boolean(),
   reason: z.string().min(1).max(600),
-  followUpQuestion: z.string().max(320).nullable().optional(),
+  followUpQuestion: z.string().max(240).nullable().optional(),
+  suggestedReplies: z.array(z.string().max(48)).max(4).optional().default([]),
   category: z.string().min(1).max(80),
   sentiment: SentimentEnum,
   actionability: ActionabilityEnum,
+  severity: SeverityEnum.optional().default('low'),
+  missingContext: z.string().max(300).nullable().optional(),
+  suggestedAction: z.string().max(400).nullable().optional(),
   confidence: z.number().min(0).max(1),
   summary: z.string().max(800).nullable().optional(),
 });
 
 export type ValidatedInitialAnalysis = z.infer<typeof InitialAnalysisSchema>;
+
+export interface QualityIssue {
+  code: 'GENERIC_GREETING' | 'DUPLICATE_QUESTION' | 'EMPTY_QUESTION';
+  message: string;
+}
+
+export function checkFollowUpQuality(
+  question: string | null | undefined,
+  previousQuestions: string[]
+): QualityIssue | null {
+  if (!question || question.trim().length < 6) {
+    return { code: 'EMPTY_QUESTION', message: 'Follow-up question was empty or too short.' };
+  }
+  if (isGenericChatbotQuestion(question)) {
+    return {
+      code: 'GENERIC_GREETING',
+      message: 'Follow-up sounded like a generic support chatbot greeting rather than a feedback clarification question.',
+    };
+  }
+  if (isDuplicateQuestion(question, previousQuestions)) {
+    return { code: 'DUPLICATE_QUESTION', message: 'Follow-up duplicated an earlier question.' };
+  }
+  return null;
+}
 
 export function validateInitialAnalysisOutput(
   raw: unknown,
@@ -146,16 +253,28 @@ export function validateInitialAnalysisOutput(
   }
 
   const record = raw as Record<string, unknown>;
+  const cleanedQuestion =
+    typeof record.followUpQuestion === 'string' && record.followUpQuestion.trim()
+      ? ensureSingleQuestion(record.followUpQuestion, 190)
+      : null;
+
   const normalized = {
     needsFollowUp: Boolean(record.needsFollowUp),
     reason: sanitizeUserText(record.reason || 'Analysis completed.', 600),
-    followUpQuestion:
-      typeof record.followUpQuestion === 'string' && record.followUpQuestion.trim()
-        ? sanitizeUserText(record.followUpQuestion, 320)
-        : null,
+    followUpQuestion: cleanedQuestion,
+    suggestedReplies: sanitizeSuggestedReplies(record.suggestedReplies),
     category: sanitizeUserText(record.category || 'General Feedback', 80),
     sentiment: normalizeSentiment(record.sentiment),
     actionability: normalizeActionability(record.actionability),
+    severity: record.severity ? normalizeSeverity(record.severity) : 'low',
+    missingContext:
+      typeof record.missingContext === 'string' && record.missingContext.trim()
+        ? sanitizeUserText(record.missingContext, 300)
+        : null,
+    suggestedAction:
+      typeof record.suggestedAction === 'string' && record.suggestedAction.trim()
+        ? sanitizeUserText(record.suggestedAction, 400)
+        : null,
     confidence:
       typeof record.confidence === 'number' && !Number.isNaN(record.confidence)
         ? Math.min(Math.max(record.confidence > 1 ? record.confidence / 100 : record.confidence, 0), 1)
@@ -169,28 +288,19 @@ export function validateInitialAnalysisOutput(
   const parsed = InitialAnalysisSchema.parse(normalized);
 
   // Enforce backend safety & decision rules regardless of what the LLM returned
-  if (!options.canAskFollowUp) {
-    return { ...parsed, needsFollowUp: false, followUpQuestion: null };
+  if (!options.canAskFollowUp || parsed.confidence < options.minConfidence || !parsed.needsFollowUp) {
+    return { ...parsed, needsFollowUp: false, followUpQuestion: null, suggestedReplies: [] };
   }
 
-  if (parsed.confidence < options.minConfidence) {
-    return { ...parsed, needsFollowUp: false, followUpQuestion: null };
-  }
-
-  if (parsed.needsFollowUp) {
-    if (!parsed.followUpQuestion || parsed.followUpQuestion.length < 6) {
-      return { ...parsed, needsFollowUp: false, followUpQuestion: null };
-    }
-    if (isDuplicateQuestion(parsed.followUpQuestion, options.previousQuestions)) {
-      return {
-        ...parsed,
-        needsFollowUp: false,
-        followUpQuestion: null,
-        reason: `${parsed.reason} (Skipped duplicate follow-up question.)`,
-      };
-    }
-  } else {
-    return { ...parsed, followUpQuestion: null };
+  const qualityIssue = checkFollowUpQuality(parsed.followUpQuestion, options.previousQuestions);
+  if (qualityIssue) {
+    return {
+      ...parsed,
+      needsFollowUp: false,
+      followUpQuestion: null,
+      suggestedReplies: [],
+      reason: `${parsed.reason} (Suppressed: ${qualityIssue.message})`,
+    };
   }
 
   return parsed;
@@ -201,6 +311,8 @@ export const FinalSummarySchema = z.object({
   category: z.string().min(1).max(80),
   sentiment: SentimentEnum,
   actionability: ActionabilityEnum,
+  severity: SeverityEnum.optional().default('low'),
+  suggestedAction: z.string().max(400).nullable().optional(),
   confidence: z.number().min(0).max(1),
   reason: z.string().max(600).optional(),
 });
@@ -218,6 +330,11 @@ export function validateFinalSummaryOutput(raw: unknown): ValidatedFinalSummary 
     category: sanitizeUserText(record.category || 'General Feedback', 80),
     sentiment: normalizeSentiment(record.sentiment),
     actionability: normalizeActionability(record.actionability),
+    severity: record.severity ? normalizeSeverity(record.severity) : 'low',
+    suggestedAction:
+      typeof record.suggestedAction === 'string' && record.suggestedAction.trim()
+        ? sanitizeUserText(record.suggestedAction, 400)
+        : null,
     confidence:
       typeof record.confidence === 'number' && !Number.isNaN(record.confidence)
         ? Math.min(Math.max(record.confidence > 1 ? record.confidence / 100 : record.confidence, 0), 1)

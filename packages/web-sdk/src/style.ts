@@ -463,5 +463,42 @@ export function getWidgetStyles(primaryColor = '#6366f1'): string {
       align-items: center;
       gap: 8px;
     }
+
+    .fl-quick-replies {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .fl-quick-chip {
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      color: #c7d2fe;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .fl-quick-chip:hover:not(:disabled) {
+      background: rgba(99, 102, 241, 0.28);
+      border-color: var(--fl-primary);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .fl-quick-chip.selected {
+      background: var(--fl-primary);
+      border-color: var(--fl-primary);
+      color: #ffffff;
+    }
+
+    .fl-quick-chip:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
   `;
 }

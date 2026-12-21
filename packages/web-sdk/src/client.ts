@@ -734,6 +734,9 @@ export class FeedbackLabClient {
     responseId?: string;
     followUpToken?: string;
     followUpQuestion?: string | null;
+    suggestedReplies?: string[];
+    turnNumber?: number;
+    maxFollowUps?: number;
     aiStatus?: string;
     aiWarning?: string | null;
   }> {
@@ -768,12 +771,15 @@ export class FeedbackLabClient {
           context,
         });
         const aiFu = json.data?.aiFollowUp;
+        const awaiting = aiFu?.status === 'awaiting_follow_up' && Boolean(aiFu?.followUpQuestion);
         return {
           ok: true,
           responseId: json.data?.responseId,
           followUpToken: json.data?.followUpToken,
-          followUpQuestion:
-            aiFu?.status === 'awaiting_follow_up' ? aiFu?.followUpQuestion || null : null,
+          followUpQuestion: awaiting ? aiFu?.followUpQuestion || null : null,
+          suggestedReplies: awaiting && Array.isArray(aiFu?.suggestedReplies) ? aiFu.suggestedReplies : [],
+          turnNumber: awaiting ? aiFu?.turnNumber || 1 : undefined,
+          maxFollowUps: awaiting ? aiFu?.maxFollowUps || 1 : undefined,
           aiStatus: aiFu?.aiStatus,
           aiWarning: aiFu?.aiWarning || null,
         };
@@ -800,7 +806,18 @@ export class FeedbackLabClient {
     responseId: string,
     followUpToken: string,
     answer: string
-  ): Promise<{ ok: boolean; error?: string }> {
+  ): Promise<{
+    ok: boolean;
+    error?: string;
+    nextFollowUp?: {
+      responseId: string;
+      followUpToken: string;
+      question: string;
+      suggestedReplies: string[];
+      turnNumber?: number;
+      maxFollowUps?: number;
+    };
+  }> {
     try {
       const origin = this.getOrigin();
       const res = await fetch(
@@ -822,6 +839,20 @@ export class FeedbackLabClient {
       );
       const json = await res.json();
       if (res.ok && json.success) {
+        const aiFu = json.data?.aiFollowUp;
+        if (json.data?.isComplete === false && aiFu?.followUpQuestion) {
+          return {
+            ok: true,
+            nextFollowUp: {
+              responseId: json.data?.responseId || responseId,
+              followUpToken: json.data?.followUpToken || followUpToken,
+              question: aiFu.followUpQuestion,
+              suggestedReplies: Array.isArray(aiFu.suggestedReplies) ? aiFu.suggestedReplies : [],
+              turnNumber: aiFu.turnNumber,
+              maxFollowUps: aiFu.maxFollowUps,
+            },
+          };
+        }
         return { ok: true };
       }
       return { ok: false, error: json.error?.message || 'Failed to save answer.' };

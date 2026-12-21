@@ -265,11 +265,14 @@ export type ResponseAiFollowUpStatus =
   | 'skipped'
   | 'failed';
 
+export type ResponseAiSeverity = 'low' | 'medium' | 'high' | 'critical';
+
 export interface ResponseFollowUpQuestionItem {
   id: string;
   question: string;
   answer: string | null;
   reason?: string | null;
+  suggestedReplies?: string[];
   skipped: boolean;
   createdAt: string;
   answeredAt: string | null;
@@ -281,6 +284,9 @@ export interface ResponseAiFollowUpState {
   status: ResponseAiFollowUpStatus;
   followUpQuestion?: string | null;
   followUpId?: string | null;
+  suggestedReplies?: string[];
+  turnNumber?: number;
+  maxFollowUps?: number;
   aiStatus?: 'analyzed' | 'not_configured' | 'unavailable' | 'disabled' | 'skipped';
   aiWarning?: string | null;
   questions: ResponseFollowUpQuestionItem[];
@@ -288,7 +294,11 @@ export interface ResponseAiFollowUpState {
     category: string | null;
     sentiment: string | null;
     actionability: string | null;
+    initialActionability?: string | null;
     confidence: number | null;
+    severity?: ResponseAiSeverity | null;
+    missingContext?: string | null;
+    suggestedAction?: string | null;
     summary: string | null;
     reason?: string | null;
     provider?: string | null;
@@ -307,6 +317,14 @@ export interface AiFollowUpAnalyticsSummary {
   failedFollowUps: number;
   completionRate: number;
   enrichmentRate: number;
+  avgConfidence?: number;
+  actionabilityUpliftCount?: number;
+  severityBreakdown?: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
   topClarificationTopics: Array<{ topic: string; count: number }>;
   sentimentDistribution: Array<{ name: string; count: number; percentage: number }>;
   actionableBreakdown: {

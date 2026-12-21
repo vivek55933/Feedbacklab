@@ -27,6 +27,9 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
     responseId: string;
     followUpToken: string;
     question: string;
+    suggestedReplies: string[];
+    turnNumber: number;
+    maxFollowUps: number;
   } | null>(null);
   const [followUpAnswer, setFollowUpAnswer] = useState<string>('');
   const [followUpBusy, setFollowUpBusy] = useState<boolean>(false);
@@ -109,6 +112,9 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
           responseId: result.responseId,
           followUpToken: result.followUpToken,
           question: aiFu.followUpQuestion,
+          suggestedReplies: Array.isArray(aiFu.suggestedReplies) ? aiFu.suggestedReplies : [],
+          turnNumber: aiFu.turnNumber || 1,
+          maxFollowUps: aiFu.maxFollowUps || form.settings?.aiMaxFollowUps || 1,
         });
       } else {
         if (aiFu?.aiStatus === 'not_configured') {
@@ -135,10 +141,23 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
     try {
       setFollowUpBusy(true);
       setFollowUpError(null);
-      await api.submitResponseFollowUp(followUpState.responseId, {
+      const result = await api.submitResponseFollowUp(followUpState.responseId, {
         followUpToken: followUpState.followUpToken,
         answer: followUpAnswer.trim(),
       });
+      const nextAiFu = result?.aiFollowUp;
+      if (result?.isComplete === false && nextAiFu?.followUpQuestion) {
+        setFollowUpAnswer('');
+        setFollowUpState({
+          responseId: result.responseId || followUpState.responseId,
+          followUpToken: result.followUpToken || followUpState.followUpToken,
+          question: nextAiFu.followUpQuestion,
+          suggestedReplies: Array.isArray(nextAiFu.suggestedReplies) ? nextAiFu.suggestedReplies : [],
+          turnNumber: nextAiFu.turnNumber || followUpState.turnNumber + 1,
+          maxFollowUps: nextAiFu.maxFollowUps || followUpState.maxFollowUps,
+        });
+        return;
+      }
       setCompletionNote('Thank you! Your detailed feedback has been recorded.');
       setFollowUpState(null);
       setSubmitted(true);
@@ -221,21 +240,56 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
             <div className="p-6 border-b border-slate-800/80 bg-slate-950/60">
               <h1 className="text-xl font-bold text-white">{form.name}</h1>
               <p className="text-xs text-slate-400 mt-1">
-                One quick optional follow-up to help us understand better
+                {followUpState.turnNumber > 1
+                  ? 'One more quick detail to help us resolve this faster'
+                  : 'One quick optional follow-up to help us understand better'}
               </p>
             </div>
             <form onSubmit={handleFollowUpSubmit} className="p-6 space-y-5">
               <div className="flex items-center gap-2 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3.5 py-2.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Your initial response has been saved. Add a bit more context or skip.</span>
+                <span>
+                  {followUpState.turnNumber > 1
+                    ? 'Previous answer saved. Add one last detail or skip.'
+                    : 'Your initial response has been saved. Add a bit more context or skip.'}
+                </span>
               </div>
 
               <div className="bg-indigo-950/40 border border-indigo-500/30 rounded-2xl rounded-tl-sm p-4 space-y-2">
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
-                  <Sparkles className="w-3 h-3" /> Quick Follow-Up
+                  <Sparkles className="w-3 h-3" />{' '}
+                  {followUpState.maxFollowUps > 1
+                    ? `Follow-Up ${followUpState.turnNumber} of ${followUpState.maxFollowUps}`
+                    : 'Quick Follow-Up'}
                 </span>
                 <p className="text-base font-medium text-white leading-relaxed">{followUpState.question}</p>
               </div>
+
+              {followUpState.suggestedReplies.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {followUpState.suggestedReplies.map((reply) => {
+                    const selected = followUpAnswer.trim() === reply;
+                    return (
+                      <button
+                        key={reply}
+                        type="button"
+                        disabled={followUpBusy}
+                        onClick={() => {
+                          setFollowUpAnswer(reply);
+                          setFollowUpError(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all disabled:opacity-50 ${
+                          selected
+                            ? 'bg-indigo-600 border-indigo-500 text-white shadow-sm'
+                            : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200 hover:bg-indigo-500/25'
+                        }`}
+                      >
+                        {reply}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <textarea
                 value={followUpAnswer}
@@ -246,7 +300,11 @@ export const PublicFormView: React.FC<PublicFormViewProps> = ({ shareId }) => {
                 rows={4}
                 maxLength={2000}
                 disabled={followUpBusy}
-                placeholder="Type your answer..."
+                placeholder={
+                  followUpState.suggestedReplies.length > 0
+                    ? 'Tap an option above or type your answer...'
+                    : 'Type your answer...'
+                }
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl p-4 text-sm text-white focus:outline-none focus:border-indigo-500"
               />
 

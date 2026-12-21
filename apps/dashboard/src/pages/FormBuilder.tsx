@@ -638,7 +638,7 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-white">AI Conversational Follow-Up</h4>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Automatically analyze submissions (ratings, NPS, CSAT, choices, text) and ask one contextual clarification question inside this widget when useful details are missing.
+                  Automatically analyze submissions (ratings, NPS, CSAT, choices, text), skip empty or noise inputs, and ask contextual follow-up question(s) with quick-reply chips inside this widget when useful details are missing.
                 </p>
               </div>
             </div>

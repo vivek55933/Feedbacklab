@@ -237,7 +237,7 @@ export const Overview: React.FC = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
             <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
               <div className="text-[10px] uppercase text-slate-400 font-semibold">Clarification Needed</div>
               <div className="text-xl font-extrabold text-white mt-1">{data.aiFollowUp.clarificationNeeded}</div>
@@ -258,7 +258,37 @@ export const Overview: React.FC = () => {
               <div className="text-[10px] uppercase text-slate-400 font-semibold">Enrichment Rate</div>
               <div className="text-xl font-extrabold text-cyan-300 mt-1">{data.aiFollowUp.enrichmentRate}%</div>
             </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Avg AI Confidence</div>
+              <div className="text-xl font-extrabold text-violet-300 mt-1">{data.aiFollowUp.avgConfidence ?? 0}%</div>
+            </div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+              <div className="text-[10px] uppercase text-slate-400 font-semibold">Actionability Uplift</div>
+              <div className="text-xl font-extrabold text-emerald-300 mt-1">{data.aiFollowUp.actionabilityUpliftCount ?? 0}</div>
+            </div>
           </div>
+
+          {data.aiFollowUp.severityBreakdown &&
+            (data.aiFollowUp.severityBreakdown.critical > 0 ||
+              data.aiFollowUp.severityBreakdown.high > 0 ||
+              data.aiFollowUp.severityBreakdown.medium > 0 ||
+              data.aiFollowUp.severityBreakdown.low > 0) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                <span className="font-semibold text-slate-400">Severity Breakdown:</span>
+                <span className="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 font-mono">
+                  Critical: {data.aiFollowUp.severityBreakdown.critical}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/30 text-orange-300 font-mono">
+                  High: {data.aiFollowUp.severityBreakdown.high}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono">
+                  Medium: {data.aiFollowUp.severityBreakdown.medium}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono">
+                  Low: {data.aiFollowUp.severityBreakdown.low}
+                </span>
+              </div>
+            )}
 
           {data.aiFollowUp.topClarificationTopics?.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">

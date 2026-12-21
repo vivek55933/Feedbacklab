@@ -21,6 +21,12 @@ function computeAiFollowUpAnalytics(
   const topicMap = new Map<string, number>();
   const sentimentMap = new Map<string, number>();
   const actionableBreakdown = { high: 0, medium: 0, low: 0, unknown: 0 };
+  const severityBreakdown = { critical: 0, high: 0, medium: 0, low: 0 };
+  let confidenceSum = 0;
+  let confidenceCount = 0;
+  let actionabilityUpliftCount = 0;
+
+  const actRank: Record<string, number> = { low: 1, medium: 2, high: 3 };
 
   for (const r of responses) {
     let parsed: any = null;
@@ -66,7 +72,26 @@ function computeAiFollowUpAnalytics(
     else if (act === 'medium') actionableBreakdown.medium++;
     else if (act === 'low') actionableBreakdown.low++;
     else actionableBreakdown.unknown++;
+
+    const initAct = String(parsed?.analysis?.initialActionability || '').toLowerCase();
+    if (initAct && act && actRank[act] > actRank[initAct]) {
+      actionabilityUpliftCount++;
+    }
+
+    const sev = String(parsed?.analysis?.severity || '').toLowerCase();
+    if (sev === 'critical') severityBreakdown.critical++;
+    else if (sev === 'high') severityBreakdown.high++;
+    else if (sev === 'medium') severityBreakdown.medium++;
+    else if (sev === 'low') severityBreakdown.low++;
+
+    if (typeof parsed?.analysis?.confidence === 'number') {
+      confidenceSum += parsed.analysis.confidence;
+      confidenceCount++;
+    }
   }
+
+  const avgConfidence =
+    confidenceCount > 0 ? Math.round((confidenceSum / confidenceCount) * 1000) / 10 : 0;
 
   const completionRate =
     clarificationNeeded > 0 ? Math.round((completedFollowUps / clarificationNeeded) * 1000) / 10 : 0;
@@ -96,6 +121,9 @@ function computeAiFollowUpAnalytics(
     failedFollowUps,
     completionRate,
     enrichmentRate,
+    avgConfidence,
+    actionabilityUpliftCount,
+    severityBreakdown,
     topClarificationTopics,
     sentimentDistribution,
     actionableBreakdown,

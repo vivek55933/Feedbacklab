@@ -7,12 +7,28 @@ export interface WidgetSubmitOutcome {
   responseId?: string;
   followUpToken?: string;
   followUpQuestion?: string | null;
+  suggestedReplies?: string[];
+  turnNumber?: number;
+  maxFollowUps?: number;
   aiStatus?: string;
   aiWarning?: string | null;
 }
 
+export interface WidgetNextFollowUp {
+  responseId: string;
+  followUpToken: string;
+  question: string;
+  suggestedReplies: string[];
+  turnNumber?: number;
+  maxFollowUps?: number;
+}
+
 export interface WidgetFollowUpHandlers {
-  onAnswerFollowUp?: (responseId: string, followUpToken: string, answer: string) => Promise<{ ok: boolean; error?: string }>;
+  onAnswerFollowUp?: (
+    responseId: string,
+    followUpToken: string,
+    answer: string
+  ) => Promise<{ ok: boolean; error?: string; nextFollowUp?: WidgetNextFollowUp }>;
   onSkipFollowUp?: (responseId: string, followUpToken: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -364,7 +380,15 @@ export class WidgetRenderer {
 
       if (outcome.ok) {
         if (outcome.followUpQuestion && outcome.responseId && outcome.followUpToken) {
-          this.showFollowUpStage(wrapper, outcome.responseId, outcome.followUpToken, outcome.followUpQuestion);
+          this.showFollowUpStage(
+            wrapper,
+            outcome.responseId,
+            outcome.followUpToken,
+            outcome.followUpQuestion,
+            outcome.suggestedReplies || [],
+            outcome.turnNumber || 1,
+            outcome.maxFollowUps || this.form?.settings?.aiMaxFollowUps || 1
+          );
         } else {
           this.showThankYou(
             wrapper,
@@ -393,34 +417,62 @@ export class WidgetRenderer {
     wrapper: HTMLElement,
     responseId: string,
     followUpToken: string,
-    followUpQuestion: string
+    followUpQuestion: string,
+    suggestedReplies: string[] = [],
+    turnNumber = 1,
+    maxFollowUps = 1
   ): void {
     const showBranding = this.form?.settings?.showBranding !== false;
     const formName = this.form?.name || 'Feedback';
+    const turnLabel =
+      maxFollowUps > 1
+        ? `Follow-Up ${turnNumber} of ${maxFollowUps}`
+        : 'Quick Follow-Up';
+    const chipsHtml =
+      suggestedReplies.length > 0
+        ? `<div class="fl-quick-replies" id="fl-quick-replies">
+            ${suggestedReplies
+              .slice(0, 4)
+              .map(
+                (chip) =>
+                  `<button type="button" class="fl-quick-chip" data-reply="${this.escapeHtml(chip)}">${this.escapeHtml(chip)}</button>`
+              )
+              .join('')}
+          </div>`
+        : '';
 
     wrapper.innerHTML = `
       <div class="fl-header">
         <div>
           <h3 class="fl-title">${this.escapeHtml(formName)}</h3>
-          <p class="fl-desc">One quick follow-up to help us understand better</p>
+          <p class="fl-desc">${
+            turnNumber > 1
+              ? 'One more quick detail to help us resolve this faster'
+              : 'One quick follow-up to help us understand better'
+          }</p>
         </div>
         <button class="fl-close-btn" id="fl-close-action" aria-label="Close">&times;</button>
       </div>
       <div class="fl-ai-stage">
         <div class="fl-ai-context-chip">
           <span>✓</span>
-          <span>Your response has been saved — feel free to add detail or skip.</span>
+          <span>${
+            turnNumber > 1
+              ? 'Previous answer saved — add one last detail or skip.'
+              : 'Your response has been saved — feel free to add detail or skip.'
+          }</span>
         </div>
         <div class="fl-ai-bubble">
-          <span class="fl-ai-badge">✨ Quick Follow-Up</span>
+          <span class="fl-ai-badge">✨ ${this.escapeHtml(turnLabel)}</span>
           <div class="fl-ai-question-text">${this.escapeHtml(followUpQuestion)}</div>
         </div>
+        ${chipsHtml}
         <textarea
           class="fl-textarea"
           id="fl-followup-input"
           rows="3"
           maxlength="2000"
-          placeholder="Type your answer..."
+          placeholder="${suggestedReplies.length > 0 ? 'Tap an option above or type your answer...' : 'Type your answer...'}"
         ></textarea>
         <div class="fl-ai-error" id="fl-followup-error" style="display:none;"></div>
       </div>
@@ -443,12 +495,16 @@ export class WidgetRenderer {
     const errEl = wrapper.querySelector('#fl-followup-error') as HTMLElement | null;
     const skipBtn = wrapper.querySelector('#fl-skip-action') as HTMLButtonElement | null;
     const sendBtn = wrapper.querySelector('#fl-followup-submit') as HTMLButtonElement | null;
+    const chipBtns = Array.from(wrapper.querySelectorAll('.fl-quick-chip')) as HTMLButtonElement[];
 
     setTimeout(() => inputEl?.focus(), 60);
 
     const setBusy = (busy: boolean, label?: string) => {
       if (inputEl) inputEl.disabled = busy;
       if (skipBtn) skipBtn.disabled = busy;
+      chipBtns.forEach((b) => {
+        b.disabled = busy;
+      });
       if (sendBtn) {
         sendBtn.disabled = busy;
         sendBtn.textContent = label || (busy ? 'Sending...' : 'Send Answer');
@@ -461,6 +517,25 @@ export class WidgetRenderer {
         errEl.style.display = 'block';
       }
     };
+
+    chipBtns.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const val = chip.getAttribute('data-reply') || '';
+        chipBtns.forEach((b) => b.classList.toggle('selected', b === chip));
+        if (inputEl) {
+          inputEl.value = val;
+          inputEl.focus();
+        }
+        if (errEl) errEl.style.display = 'none';
+      });
+    });
+
+    inputEl?.addEventListener('input', () => {
+      const current = inputEl.value.trim();
+      chipBtns.forEach((b) => {
+        b.classList.toggle('selected', (b.getAttribute('data-reply') || '') === current);
+      });
+    });
 
     inputEl?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -485,7 +560,19 @@ export class WidgetRenderer {
 
       const result = await this.followUpHandlers.onAnswerFollowUp(responseId, followUpToken, answer);
       if (result.ok) {
-        this.showThankYou(wrapper, 'Thank you! Your detailed feedback has been recorded.');
+        if (result.nextFollowUp) {
+          this.showFollowUpStage(
+            wrapper,
+            result.nextFollowUp.responseId,
+            result.nextFollowUp.followUpToken,
+            result.nextFollowUp.question,
+            result.nextFollowUp.suggestedReplies || [],
+            result.nextFollowUp.turnNumber || turnNumber + 1,
+            result.nextFollowUp.maxFollowUps || maxFollowUps
+          );
+        } else {
+          this.showThankYou(wrapper, 'Thank you! Your detailed feedback has been recorded.');
+        }
       } else {
         setBusy(false, 'Retry Send');
         showErr(result.error || 'Could not save your answer. Please retry or click Skip.');
