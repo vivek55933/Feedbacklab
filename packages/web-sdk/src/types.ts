@@ -69,7 +69,25 @@ export interface FeedbackLabOptions {
   apiHost?: string;
   debug?: boolean;
   autoStartSession?: boolean;
+  autoTrackPageViews?: boolean;
+  autoTrackExit?: boolean;
+  sessionTimeoutMinutes?: number;
+  maxRetries?: number;
   theme?: FormTheme;
+}
+
+export interface SdkDiagnostics {
+  eventsSent: number;
+  eventsSucceeded: number;
+  eventsFailed: number;
+  duplicatesBlocked: number;
+  queuedRetries: number;
+  lastSyncAt: string | null;
+  recentFailures: Array<{
+    eventName: string;
+    error: string;
+    timestamp: string;
+  }>;
 }
 
 export interface SdkStatus {
@@ -84,6 +102,7 @@ export interface SdkStatus {
   lastEvent: string | null;
   lastError: string | null;
   version: string;
+  diagnostics?: SdkDiagnostics;
 }
 
 export interface SdkValidateResponse {

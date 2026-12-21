@@ -11,14 +11,9 @@ import type {
   SdkValidateResponse,
   SdkSessionResponse,
   ApiResponse,
-<<<<<<< HEAD
   FormContext,
 } from './types';
-import { SessionManager } from './session';
-=======
-} from '@feedbacklab/shared';
 import { SessionManager, generateSdkUUID } from './session';
->>>>>>> 99f1bd1 (silent user intelligence)
 import { WidgetRenderer } from './widget';
 import { ConversationalWidgetRenderer } from './conversationalWidget';
 
@@ -221,22 +216,13 @@ export class FeedbackLabClient {
       return { connected: false, error: err };
     }
 
-<<<<<<< HEAD
-    this.publishableKey = resolvedKey;
-    this.apiHost = (
+    const resolvedHost = (
       options?.apiHost ||
       this.apiHost ||
       (typeof process !== 'undefined' && process.env?.FEEDBACKLAB_API_URL) ||
       'http://localhost:4000'
     ).replace(/\/$/, '');
-    this.debug = options?.debug !== undefined ? Boolean(options.debug) : this.debug;
-=======
-    const resolvedHost = (
-      options?.apiHost ||
-      (typeof process !== 'undefined' && process.env?.FEEDBACKLAB_API_URL) ||
-      'http://localhost:4000'
-    ).replace(/\/$/, '');
-    const cacheKey = `${publishableKey}::${resolvedHost}::${this.getOrigin()}`;
+    const cacheKey = `${resolvedKey}::${resolvedHost}::${this.getOrigin()}`;
 
     // Deduplicate concurrent or repeated StrictMode init() calls for same key/host
     if (this.initPromise && this.initCacheKey === cacheKey) {
@@ -250,14 +236,15 @@ export class FeedbackLabClient {
       };
     }
 
-    this.publishableKey = publishableKey;
+    this.publishableKey = resolvedKey;
     this.apiHost = resolvedHost;
-    this.debug = Boolean(options?.debug);
-    this.autoTrackPageViews = options?.autoTrackPageViews !== undefined ? options.autoTrackPageViews : typeof window !== 'undefined';
-    this.autoTrackExit = options?.autoTrackExit !== undefined ? options.autoTrackExit : typeof window !== 'undefined';
+    this.debug = options?.debug !== undefined ? Boolean(options.debug) : this.debug;
+    this.autoTrackPageViews =
+      options?.autoTrackPageViews !== undefined ? options.autoTrackPageViews : typeof window !== 'undefined';
+    this.autoTrackExit =
+      options?.autoTrackExit !== undefined ? options.autoTrackExit : typeof window !== 'undefined';
     this.sessionTimeoutMs = (options?.sessionTimeoutMinutes || 30) * 60 * 1000;
     this.maxRetries = options?.maxRetries !== undefined ? Math.max(0, options.maxRetries) : 2;
->>>>>>> 99f1bd1 (silent user intelligence)
     this.initialized = true;
     this.initCacheKey = cacheKey;
 
@@ -330,42 +317,7 @@ export class FeedbackLabClient {
       }
     })();
 
-<<<<<<< HEAD
-      const data = json.data;
-      this.connected = true;
-      this.projectId = data.projectId;
-      this.projectName = data.projectName;
-      this.environmentId = data.environmentId;
-      this.environment = data.environment;
-      this.lastError = null;
-
-      this.log('Connected successfully:', {
-        project: this.projectName,
-        environment: this.environment,
-      });
-
-      // Automatically track SDK initialized event
-      const shouldStartSession =
-        options?.autoStartSession !== undefined ? options.autoStartSession : this.defaultAutoStartSession;
-      if (shouldStartSession !== false) {
-        await this.startSession();
-      }
-
-      return {
-        connected: true,
-        projectId: this.projectId,
-        environment: this.environment,
-      };
-    } catch (e: any) {
-      const err = `Network/Connection error contacting FeedbackLab API: ${e.message}`;
-      this.lastError = err;
-      this.connected = false;
-      this.logError(err);
-      return { connected: false, error: err };
-    }
-=======
     return this.initPromise;
->>>>>>> 99f1bd1 (silent user intelligence)
   }
 
   public async startSession(forceNew = false): Promise<string | null> {
@@ -764,12 +716,12 @@ export class FeedbackLabClient {
       const json = await res.json();
       if (res.ok && json.success) {
         this.log('Response submitted successfully for form:', formId);
-<<<<<<< HEAD
-        await this.track('feedback_submitted', {
-          formId,
-          responseId: json.data?.responseId,
-          context,
-        });
+        // Backend /api/v1/responses records feedback_submitted; update SDK diagnostics without duplicating
+        this.lastEvent = 'feedback_submitted';
+        this.diagnostics.eventsSent += 1;
+        this.diagnostics.eventsSucceeded += 1;
+        this.diagnostics.lastSyncAt = new Date().toISOString();
+        this.sessionManager.touchSession();
         const aiFu = json.data?.aiFollowUp;
         const awaiting = aiFu?.status === 'awaiting_follow_up' && Boolean(aiFu?.followUpQuestion);
         return {
@@ -783,15 +735,6 @@ export class FeedbackLabClient {
           aiStatus: aiFu?.aiStatus,
           aiWarning: aiFu?.aiWarning || null,
         };
-=======
-        // Backend /api/v1/responses records feedback_submitted; update SDK diagnostics without duplicating
-        this.lastEvent = 'feedback_submitted';
-        this.diagnostics.eventsSent += 1;
-        this.diagnostics.eventsSucceeded += 1;
-        this.diagnostics.lastSyncAt = new Date().toISOString();
-        this.sessionManager.touchSession();
-        return true;
->>>>>>> 99f1bd1 (silent user intelligence)
       } else {
         this.logError('Failed to submit response:', json.error?.message);
         return { ok: false };

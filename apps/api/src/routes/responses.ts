@@ -5,12 +5,9 @@ import { rateLimiter } from '../middleware/rateLimit';
 import { WebhookService } from '../services/webhookService';
 import { AnalyticsService } from '../services/analyticsService';
 import { AiAnalysisService } from '../services/aiAnalysisService';
-<<<<<<< HEAD
 import { AiFollowUpEngine, StructuredAnswerContext, publicFollowUpPayload } from '../services/aiFollowUpEngine';
 import { AiServiceError } from '../services/conversationalAiService';
-=======
 import { ingestionDiagnostics } from '../services/ingestionDiagnostics';
->>>>>>> 99f1bd1 (silent user intelligence)
 import { ErrorCodes, WebhookEvents } from '@feedbacklab/shared';
 
 const router = Router();

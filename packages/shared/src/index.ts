@@ -104,17 +104,14 @@ export interface FormSettings {
   thankYouTitle?: string;
   thankYouMessage?: string;
   autoCloseDelay?: number; // ms
-<<<<<<< HEAD
   // Campaign-level AI Conversational Follow-Up configuration
   aiFollowUpEnabled?: boolean;
   aiMaxFollowUps?: number;
   aiFollowUpBehavior?: 'smart' | 'low_score_and_vague' | 'always_when_vague' | 'include_positive';
   aiLanguage?: string;
   aiObjective?: string;
-=======
   targeting?: FormTargetingConfig;
   [key: string]: unknown;
->>>>>>> 99f1bd1 (silent user intelligence)
 }
 
 export interface FormDto {

@@ -432,15 +432,12 @@ export const FormBuilder: React.FC<FormBuilderProps> = ({
           thankYouMessage,
           allowMultipleResponses: true,
           showBranding: true,
-<<<<<<< HEAD
           aiFollowUpEnabled,
           aiMaxFollowUps: Math.min(Math.max(aiMaxFollowUps, 1), 3),
           aiFollowUpBehavior,
           aiLanguage,
           aiObjective: aiObjective.trim() || undefined,
-=======
           targeting: targetingConfig,
->>>>>>> 99f1bd1 (silent user intelligence)
         },
         questions: formattedQuestions,
       };
