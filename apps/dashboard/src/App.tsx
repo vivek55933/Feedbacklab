@@ -12,6 +12,7 @@ import { Webhooks } from './pages/Webhooks';
 import { SdkPlayground } from './pages/SdkPlayground';
 import { PublicFormView } from './pages/PublicFormView';
 import { Modal } from './components/Modal';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { api } from './lib/api';
 
 function DashboardContent() {
@@ -21,6 +22,7 @@ function DashboardContent() {
     setCreateProjectModalOpen,
     refreshProjects,
     selectProject,
+    loadError,
   } = useApp();
 
   const [newProjectName, setNewProjectName] = useState('');
@@ -87,6 +89,29 @@ function DashboardContent() {
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <Header />
         <main className="flex-1 overflow-y-auto p-8">
+          {loadError && (
+            <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start justify-between gap-4 animate-fadeIn">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-sm font-bold text-amber-200">Backend API Disconnected</h4>
+                  <p className="text-xs text-amber-300/90 mt-0.5">
+                    {loadError}
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2 font-mono bg-slate-900/90 px-3 py-1.5 rounded-lg border border-slate-800">
+                    To start API & Dashboard together: <span className="text-emerald-400 font-semibold">npm run dev</span> (or start API alone: <span className="text-emerald-400 font-semibold">npm run dev:api</span>)
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => refreshProjects()}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 border border-amber-500/30"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry Connection</span>
+              </button>
+            </div>
+          )}
           {renderActiveTab()}
         </main>
       </div>

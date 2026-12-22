@@ -83,5 +83,3 @@ Organization (e.g. Acme Technologies)
    - SDK Playground for live browser testing.
    - Standalone Public Form share experience (`/s/:shareId`).
 
-4. **`apps/demo-website`**:
-   - Standalone reference implementation simulating an external SaaS website consuming the SDK.

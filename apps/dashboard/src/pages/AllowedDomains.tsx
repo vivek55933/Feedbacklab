@@ -25,7 +25,10 @@ export const AllowedDomains: React.FC = () => {
   const [testResult, setTestResult] = useState<{ allowed: boolean; matchedDomain?: string } | null>(null);
 
   const fetchDomains = async () => {
-    if (!currentProject || !currentEnvironment) return;
+    if (!currentProject || !currentEnvironment) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const data = await api.getDomains(currentProject.id, currentEnvironment.id);

@@ -33,7 +33,6 @@ npm test
 ### 5. Start the Full Platform Locally
 - **API Server** (Port 4000): `npm run dev:api`
 - **Dashboard** (Port 5173): `npm run dev:dashboard`
-- **Demo Website** (Port 3000): `npm run dev:demo`
 
 ---
 
@@ -44,7 +43,6 @@ Feedbacklab/
 ├── apps/
 │   ├── api/                 # Express backend + Prisma ORM + HMAC Webhooks + Analytics
 │   ├── dashboard/           # Vite + React UI + Live Ingestion Console + SDK Playground
-│   └── demo-website/        # Standalone customer demo website consuming the SDK
 ├── packages/
 │   ├── web-sdk/             # Standalone @feedbacklab/web-sdk client library (Shadow DOM)
 │   └── shared/              # Shared types, error codes, DTOs, question schemas

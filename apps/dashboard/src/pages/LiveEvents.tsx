@@ -25,7 +25,10 @@ export const LiveEvents: React.FC = () => {
   const lastFetchedIdRef = useRef<string | null>(null);
 
   const fetchLiveEvents = async () => {
-    if (!currentProject || !currentEnvironment) return;
+    if (!currentProject || !currentEnvironment) {
+      setLoading(false);
+      return;
+    }
     try {
       const data = await api.getEvents(currentProject.id, {
         environmentId: currentEnvironment.id,

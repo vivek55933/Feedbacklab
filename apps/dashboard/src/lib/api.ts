@@ -2,15 +2,45 @@ const API_BASE = '/api/v1';
 
 export async function fetchApi<T = any>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers,
+      },
+    });
+  } catch (netErr: any) {
+    throw new Error(`Cannot reach API server at http://localhost:4000. Ensure the backend server is running (${netErr?.message || 'Network error'}).`);
+  }
 
-  const data = await res.json();
+  // Handle Vite proxy 502/504 when backend API is not running
+  if (res.status === 502 || res.status === 504) {
+    throw new Error(`API server is not running on http://localhost:4000 (${res.status} ${res.statusText}). Run 'npm run dev:api' to start it.`);
+  }
+
+  let text = '';
+  try {
+    text = await res.text();
+  } catch (textErr: any) {
+    throw new Error(`Failed to read response from API (${textErr?.message})`);
+  }
+
+  if (!text || text.trim() === '') {
+    if (!res.ok) {
+      throw new Error(`API request failed with status ${res.status} (${res.statusText || 'Offline'}). Ensure backend is running.`);
+    }
+    return {} as T;
+  }
+
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`API server returned non-JSON response (${res.status} ${res.statusText}). Check backend API logs.`);
+  }
+
   if (!res.ok || !data.success) {
     const errorMsg = data?.error?.message || `Request failed with status ${res.status}`;
     throw new Error(errorMsg);

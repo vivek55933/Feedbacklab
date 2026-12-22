@@ -13,6 +13,8 @@ import {
   Tag,
   Sparkles,
   ExternalLink,
+  Crosshair,
+  Flame,
 } from 'lucide-react';
 import { ResponseIntelligence } from './ResponseIntelligence';
 
@@ -26,7 +28,10 @@ export const Responses: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
   const fetchResponses = async (isBackground = false) => {
-    if (!currentProject || !currentEnvironment) return;
+    if (!currentProject || !currentEnvironment) {
+      if (!isBackground) setLoading(false);
+      return;
+    }
     try {
       if (!isBackground) setLoading(true);
       const params: any = { environmentId: currentEnvironment.id };
@@ -185,6 +190,29 @@ export const Responses: React.FC = () => {
                       <div className="text-[10px] text-slate-500 font-mono mt-0.5">
                         id: {r.id.slice(0, 8)}...
                       </div>
+                      {r.context?.inspectedElement && (
+                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                          {(r.context.inspectedElement.imageUrl || (r.context.inspectedElement.tagName === 'img' && r.context.inspectedElement.selector?.includes('product-image'))) && (
+                            <img
+                              src={r.context.inspectedElement.imageUrl || 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=85'}
+                              alt="Thumbnail"
+                              className="w-5 h-5 rounded object-cover border border-slate-700 shrink-0"
+                            />
+                          )}
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            <Crosshair className="w-2.5 h-2.5" />
+                            &lt;{r.context.inspectedElement.tagName || 'element'}&gt;
+                          </span>
+                        </div>
+                      )}
+                      {r.context?.frustration && (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                            <Flame className="w-2.5 h-2.5 text-rose-400" />
+                            Frustration {r.context.frustration.score}%
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-1.5 text-slate-200">

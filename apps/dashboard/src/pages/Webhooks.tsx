@@ -42,7 +42,10 @@ export const Webhooks: React.FC = () => {
   const [copiedSecretId, setCopiedSecretId] = useState<string | null>(null);
 
   const fetchWebhooks = async () => {
-    if (!currentProject || !currentEnvironment) return;
+    if (!currentProject || !currentEnvironment) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const data = await api.getWebhooks(currentProject.id, currentEnvironment.id);

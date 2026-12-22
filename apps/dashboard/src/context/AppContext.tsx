@@ -23,6 +23,7 @@ interface AppContextType {
   currentProject: Project | null;
   currentEnvironment: Environment | null;
   isLoading: boolean;
+  loadError: string | null;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   selectedResponseId: string | null;
@@ -43,6 +44,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [currentEnvironment, setCurrentEnvironment] = useState<Environment | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTabState] = useState<string>('overview');
   const [selectedResponseId, setSelectedResponseIdState] = useState<string | null>(null);
   const [selectedFormId, setSelectedFormIdState] = useState<string | null>(null);
@@ -94,10 +96,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const fetchProjects = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const data = await api.getProjects();
-      setProjects(data);
+      setProjects(data || []);
 
-      if (data.length > 0) {
+      if (data && data.length > 0) {
         // Keep existing selected or pick first
         const proj = currentProject ? data.find((p: any) => p.id === currentProject.id) || data[0] : data[0];
         setCurrentProject(proj);
@@ -107,9 +110,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? proj.environments.find((e: any) => e.id === currentEnvironment.id) || proj.environments[0]
           : proj.environments.find((e: any) => e.slug === 'development') || proj.environments[0];
         setCurrentEnvironment(env || null);
+      } else {
+        setCurrentProject(null);
+        setCurrentEnvironment(null);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load projects:', err);
+      setLoadError(err?.message || 'Failed to load projects');
     } finally {
       setIsLoading(false);
     }
@@ -143,6 +150,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentProject,
         currentEnvironment,
         isLoading,
+        loadError,
         activeTab,
         setActiveTab,
         selectedResponseId,

@@ -3,13 +3,18 @@ import type {
   FormDto,
   SdkStatus,
   QuestionType,
+  InspectedElementContext,
+  FormContext,
 } from '@feedbacklab/shared';
 
-export type { FeedbackLabOptions, FormDto, SdkStatus, QuestionType };
-
-export interface FormContext {
-  [key: string]: unknown;
-}
+export type {
+  FeedbackLabOptions,
+  FormDto,
+  SdkStatus,
+  QuestionType,
+  InspectedElementContext,
+  FormContext,
+};
 
 export interface SubmitFeedbackPayload {
   formId: string;
@@ -17,5 +22,10 @@ export interface SubmitFeedbackPayload {
     questionId: string;
     value: string | number | boolean | string[];
   }[];
+  context?: FormContext;
+}
+
+export interface StartInspectionOptions {
+  formSlug?: string;
   context?: FormContext;
 }

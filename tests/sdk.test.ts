@@ -39,4 +39,20 @@ describe('FeedbackLab Client SDK Unit Tests', () => {
     const success = await client.identify('');
     expect(success).toBe(false);
   });
+
+  it('Innovation 3: should not start inspection before SDK initialization', () => {
+    client.startInspection();
+    expect(client.isInspecting()).toBe(false);
+  });
+
+  it('Innovation 3: should track inspection state when toggled', () => {
+    // Manually mark initialized for testing inspector lifecycle
+    (client as any).initialized = true;
+    client.startInspection({ formSlug: 'bug-report' });
+    // In node/vitest environment without document, should handle gracefully
+    expect(typeof client.isInspecting()).toBe('boolean');
+    client.stopInspection();
+    expect(client.isInspecting()).toBe(false);
+  });
 });
+

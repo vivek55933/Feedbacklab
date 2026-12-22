@@ -244,12 +244,86 @@ export interface WebhookPayload<T = unknown> {
   data: T;
 }
 
+// Visual Inspection Types (Innovation 3)
+export interface InspectedElementContext {
+  tagName: string;
+  componentId?: string | null;
+  className?: string | null;
+  selector: string;
+  innerText?: string | null;
+  rect: {
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  };
+  clientRect?: {
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  };
+  scroll?: {
+    x: number;
+    y: number;
+  };
+  pageUrl?: string;
+  viewport?: {
+    width: number;
+    height: number;
+  };
+  recentInteractions?: string[];
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+  naturalDimensions?: {
+    width: number;
+    height: number;
+  } | null;
+  attributes?: Record<string, string>;
+  outerHtml?: string | null;
+  thumbnailUrl?: string | null;
+}
+
+// Predictive Frustration Detection Types (Innovation 2)
+export type FrustrationLevel = 'low' | 'medium' | 'high' | 'critical';
+
+export interface FrustrationSignal {
+  type: 'rage_click' | 'dead_click' | 'rapid_retry' | 'unhandled_error' | 'stuck_interaction';
+  description: string;
+  timestamp: string;
+  weight: number;
+  target?: string | null;
+}
+
+export interface FrustrationContext {
+  score: number; // 0 to 100
+  level: FrustrationLevel;
+  thresholdCrossed: boolean;
+  signals: FrustrationSignal[];
+  recentTriggers: string[];
+  detectedAt?: string;
+  suggestedAction?: string;
+}
+
+export interface FormContext {
+  feature?: string;
+  currentPage?: string;
+  inspectedElement?: InspectedElementContext;
+  frustration?: FrustrationContext;
+  [key: string]: unknown;
+}
+
 // SDK Client Options
 export interface FeedbackLabOptions {
   apiHost?: string;
   debug?: boolean;
   autoStartSession?: boolean;
   theme?: FormTheme;
+  enableVisualInspector?: boolean; // Default true (Ctrl+I and shake to inspect)
+  inspectorFormSlug?: string;      // Default 'website-feedback' or 'bug-report'
+  enableFrustrationDetection?: boolean; // Default true (Innovation 2)
+  frustrationThreshold?: number;        // Score threshold (0-100, default 65)
+  frustrationFormSlug?: string;         // Default 'bug-report'
 }
 
 export interface SdkStatus {

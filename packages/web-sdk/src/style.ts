@@ -367,5 +367,199 @@ export function getWidgetStyles(primaryColor = '#6366f1'): string {
       line-height: 1.4;
       max-width: 320px;
     }
+
+    /* Inspected Element Card (Innovation 3) */
+    .fl-inspect-card {
+      margin: 16px 24px 0 24px;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .fl-inspect-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .fl-inspect-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #818cf8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .fl-inspect-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fl-inspect-action-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .fl-inspect-action-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    .fl-inspect-action-remove {
+      font-size: 13px;
+      line-height: 1;
+      padding: 2px 6px;
+      color: #94a3b8;
+    }
+
+    .fl-inspect-action-remove:hover {
+      color: #f87171;
+      background: rgba(239, 68, 68, 0.15);
+    }
+
+    .fl-inspect-media-preview {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .fl-inspect-thumb {
+      width: 52px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    .fl-inspect-media-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .fl-inspect-alt-text {
+      font-size: 11px;
+      color: #e2e8f0;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .fl-inspect-dim-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9px;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 4px;
+      padding: 1px 5px;
+      width: fit-content;
+    }
+
+    .fl-inspect-elem-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #38bdf8;
+    }
+
+    .fl-inspect-selector-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      color: #94a3b8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .fl-inspect-snippet {
+      font-size: 11px;
+      color: #e2e8f0;
+      font-style: italic;
+      border-left: 2px solid #6366f1;
+      padding-left: 8px;
+      margin-top: 2px;
+      max-height: 36px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* In-form Frustration Detection Banner */
+    .fl-frust-summary-card {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin: 8px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .fl-frust-summary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .fl-frust-summary-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f87171;
+    }
+
+    .fl-frust-summary-level {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .fl-frust-summary-triggers {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .fl-frust-trigger-item {
+      font-size: 10px;
+      color: #cbd5e1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   `;
 }

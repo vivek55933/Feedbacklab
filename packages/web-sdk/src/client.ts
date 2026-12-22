@@ -5,10 +5,15 @@ import type {
   SdkValidateResponse,
   SdkSessionResponse,
   ApiResponse,
+  InspectedElementContext,
+  FormContext,
+  FrustrationContext,
 } from '@feedbacklab/shared';
 import { SessionManager } from './session';
 import { WidgetRenderer } from './widget';
-import type { FormContext } from './types';
+import { VisualInspector } from './inspector';
+import { FrustrationDetector } from './frustrationDetector';
+import type { StartInspectionOptions } from './types';
 
 export class FeedbackLabClient {
   public readonly version = '1.0.0';
@@ -24,13 +29,24 @@ export class FeedbackLabClient {
   private environment: string | null = null;
   private lastEvent: string | null = null;
   private lastError: string | null = null;
+  private options: FeedbackLabOptions | null = null;
 
   private sessionManager: SessionManager;
   private widgetRenderer: WidgetRenderer;
+  private inspector: VisualInspector;
+  private frustrationDetector: FrustrationDetector;
+  private recentInteractions: { action: string; timestamp: string }[] = [];
+  private globalContext: FormContext = {};
 
   constructor() {
     this.sessionManager = new SessionManager();
     this.widgetRenderer = new WidgetRenderer();
+    this.inspector = new VisualInspector();
+    this.frustrationDetector = new FrustrationDetector();
+  }
+
+  public setContext(context: Partial<FormContext>): void {
+    this.globalContext = { ...this.globalContext, ...context };
   }
 
   private log(...args: unknown[]): void {
@@ -107,12 +123,54 @@ export class FeedbackLabClient {
       this.projectName = data.projectName;
       this.environmentId = data.environmentId;
       this.environment = data.environment;
+      this.options = options || {};
       this.lastError = null;
 
       this.log('Connected successfully:', {
         project: this.projectName,
         environment: this.environment,
       });
+
+      // Setup interaction telemetry & Visual Inspector listeners
+      this.setupInteractionListeners();
+      if (options?.enableVisualInspector !== false) {
+        this.inspector.initGlobalListeners({
+          onSelect: (elContext) => {
+            this.log('Visual Inspector element selected via shortcut/shake:', elContext);
+            const targetForm = options?.inspectorFormSlug || 'website-feedback';
+            this.showForm(targetForm, {
+              inspectedElement: elContext,
+            });
+          },
+          getRecentInteractions: () => this.getRecentInteractionsSummary(),
+        });
+      }
+
+      // Innovation 2: Predictive Frustration Detection
+      if (options?.enableFrustrationDetection !== false) {
+        this.frustrationDetector = new FrustrationDetector({
+          threshold: options?.frustrationThreshold ?? 65,
+          debug: this.debug,
+          onFrustrationDetected: (frustContext) => {
+            this.log('🚨 Frustration threshold crossed! Emitting telemetry:', frustContext);
+            this.track('frustration_detected', {
+              score: frustContext.score,
+              level: frustContext.level,
+              signals: frustContext.signals,
+              recentTriggers: frustContext.recentTriggers,
+            });
+          },
+          onRequestHelp: (frustContext) => {
+            this.log('User clicked Get Help on contextual frustration prompt:', frustContext);
+            const targetForm = options?.frustrationFormSlug || options?.inspectorFormSlug || 'bug-report';
+            this.showForm(targetForm, {
+              frustration: frustContext,
+              recentInteractions: this.getRecentInteractionsSummary(),
+            });
+          },
+        });
+        this.frustrationDetector.start();
+      }
 
       // Automatically track SDK initialized event
       if (options?.autoStartSession !== false) {
@@ -290,21 +348,36 @@ export class FeedbackLabClient {
 
       const form = json.data;
 
+      const liveFrust = this.frustrationDetector.getContext();
+      const resolvedContext: FormContext = {
+        currentPage: typeof window !== 'undefined' ? (window.location.pathname || 'home') : 'home',
+        ...this.globalContext,
+        ...(context || {}),
+        frustration: (context && context.frustration) ? context.frustration : (liveFrust.score > 0 ? liveFrust : undefined),
+      };
+
       // Track feedback_opened
       await this.track('feedback_opened', {
         formId: form.id,
         formName: form.name,
-        context: context || {},
+        context: resolvedContext,
       });
 
       this.widgetRenderer.render(
         form,
-        context || {},
+        resolvedContext,
         async (answers, ctx) => {
           return await this.submitResponse(form.id, answers, ctx);
         },
         () => {
           this.log(`Form "${form.name}" closed.`);
+        },
+        () => {
+          this.log(`Re-inspection requested for form "${form.name}"`);
+          this.startInspection({
+            formSlug: form.slug,
+            context: context,
+          });
         }
       );
 
@@ -314,6 +387,103 @@ export class FeedbackLabClient {
       this.logError('showForm error:', e.message);
       return false;
     }
+  }
+
+  private setupInteractionListeners(): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    window.addEventListener(
+      'click',
+      (e: MouseEvent) => {
+        try {
+          const target = e.target as HTMLElement | null;
+          if (!target) return;
+          if (target.closest('#feedbacklab-inspector-root') || target.closest('#feedbacklab-sdk-widget-root')) {
+            return;
+          }
+
+          const tag = target.tagName?.toLowerCase() || 'element';
+          const id = target.id ? `#${target.id}` : '';
+          const text = (target.innerText || target.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 35);
+          const desc = `<${tag}${id}>${text ? ` "${text}"` : ''}`;
+
+          this.recentInteractions.push({
+            action: `clicked ${desc}`,
+            timestamp: new Date().toISOString(),
+          });
+
+          if (this.recentInteractions.length > 8) {
+            this.recentInteractions.shift();
+          }
+        } catch (err) {
+          // Ignore
+        }
+      },
+      true
+    );
+  }
+
+  private getRecentInteractionsSummary(): string[] {
+    return this.recentInteractions.map((item) => item.action);
+  }
+
+  public startInspection(options?: StartInspectionOptions): void {
+    if (!this.initialized) {
+      this.logError('Cannot start visual inspection: SDK is not initialized.');
+      return;
+    }
+
+    const formSlug = options?.formSlug || this.options?.inspectorFormSlug || 'website-feedback';
+    const baseContext = options?.context || {};
+
+    this.log(`Activating Visual Inspector mode (target form: ${formSlug})...`);
+
+    this.inspector.activate({
+      onSelect: (elContext: InspectedElementContext) => {
+        this.log('Visual inspector captured element:', elContext);
+        this.showForm(formSlug, {
+          ...baseContext,
+          inspectedElement: elContext,
+        });
+      },
+      getRecentInteractions: () => this.getRecentInteractionsSummary(),
+    });
+  }
+
+  public stopInspection(): void {
+    this.inspector.deactivate();
+  }
+
+  public isInspecting(): boolean {
+    return this.inspector.isActive();
+  }
+
+  // Innovation 2: Predictive Frustration Detection API
+  public getFrustrationScore(): number {
+    return this.frustrationDetector.getScore();
+  }
+
+  public getFrustrationContext(): FrustrationContext {
+    return this.frustrationDetector.getContext();
+  }
+
+  public resetFrustration(): void {
+    this.frustrationDetector.reset();
+  }
+
+  public recordFriction(
+    type: 'rage_click' | 'dead_click' | 'rapid_retry' | 'unhandled_error' | 'stuck_interaction',
+    description: string,
+    weight = 30
+  ): void {
+    this.frustrationDetector.recordSignal(type, description, weight);
+  }
+
+  public simulateFrustration(targetScore = 80, hint?: { page?: string; target?: string }): void {
+    const target = hint?.target || (hint?.page ? `${hint.page} section` : 'Action Button');
+    this.log(`Simulating user frustration on "${target}" (target score: ${targetScore})...`);
+    this.frustrationDetector.recordSignal('rage_click', `Rage click: Rapid 4x clicks on "${target}"`, 40, target);
+    this.frustrationDetector.recordSignal('rapid_retry', `Rapid retry: Repeatedly tried tapping "${target}"`, Math.max(25, targetScore - 40), target);
   }
 
   private async submitResponse(
@@ -345,6 +515,8 @@ export class FeedbackLabClient {
       const json = await res.json();
       if (res.ok && json.success) {
         this.log('Response submitted successfully for form:', formId);
+        // Clear frustration state so next interaction starts fresh
+        this.frustrationDetector.reset();
         await this.track('feedback_submitted', {
           formId,
           responseId: json.data?.responseId,

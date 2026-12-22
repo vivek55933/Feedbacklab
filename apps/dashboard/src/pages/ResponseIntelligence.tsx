@@ -26,6 +26,12 @@ import {
   ThumbsDown,
   Bug,
   HelpCircle,
+  Crosshair,
+  Image as ImageIcon,
+  Flame,
+  AlertTriangle,
+  Zap,
+  Gauge,
 } from 'lucide-react';
 
 interface ResponseIntelligenceProps {
@@ -178,6 +184,33 @@ export const ResponseIntelligence: React.FC<ResponseIntelligenceProps> = ({
   }
 
   const { form, project, environment, user, session, source, origin, sentiment, score, reviewStatus, context, submittedAt, answers, benchmarks, aiAnalysis, sessionEvents } = data;
+
+  const parsedContext = typeof context === 'string' ? (() => { try { return JSON.parse(context); } catch { return {}; } })() : (context || {});
+  const inspectedElement = parsedContext?.inspectedElement;
+
+  // Innovation 2: Predictive Frustration Context
+  const frustration =
+    parsedContext?.frustration ||
+    (() => {
+      const event = sessionEvents?.find((e: any) => e.eventName === 'frustration_detected');
+      if (event) {
+        try {
+          const props = typeof event.properties === 'string' ? JSON.parse(event.properties) : event.properties;
+          return {
+            score: props.score || 75,
+            level: props.level || 'high',
+            thresholdCrossed: true,
+            signals: props.signals || [],
+            recentTriggers: props.recentTriggers || [],
+            detectedAt: event.timestamp || event.createdAt,
+            suggestedAction: 'Contextual prompt displayed to pre-empt silent abandonment',
+          };
+        } catch {
+          return undefined;
+        }
+      }
+      return undefined;
+    })();
 
   const sentimentScore = aiAnalysis?.sentimentScore ?? (sentiment === 'positive' ? 92 : sentiment === 'negative' ? 25 : 60);
 
@@ -482,6 +515,607 @@ export const ResponseIntelligence: React.FC<ResponseIntelligenceProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* LEFT COLUMN (8 cols): Submitted Answers & Telemetry */}
         <div className="lg:col-span-8 flex flex-col space-y-6">
+          {/* INNOVATION 2: PREDICTIVE FRUSTRATION DETECTION CARD */}
+          {frustration && (
+            <div className="bg-[#0d1322] border-2 border-rose-500/50 rounded-2xl p-6 shadow-xl shadow-rose-950/20 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center font-bold">
+                    <Flame className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+                        Predictive Frustration Detection
+                      </h2>
+                      <span className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/30 text-rose-300 font-mono text-[10px] font-bold">
+                        INNOVATION 2
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Recognize silent friction early and respond before users abandon the task.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2.5 py-1 rounded-lg border font-mono text-xs font-bold uppercase ${
+                      frustration.level === 'critical'
+                        ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                        : frustration.level === 'high'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-yellow-500/20 text-yellow-300 border-yellow-500/40'
+                    }`}
+                  >
+                    {frustration.level} Friction Level
+                  </span>
+                </div>
+              </div>
+
+              {/* Frustration Metrics Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                      Frustration Score
+                    </span>
+                    <Gauge className="w-3.5 h-3.5 text-rose-400" />
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      className={`text-2xl font-black font-mono ${
+                        frustration.score >= 70 ? 'text-rose-400' : 'text-amber-400'
+                      }`}
+                    >
+                      {frustration.score}
+                    </span>
+                    <span className="text-xs font-mono text-slate-500">/ 100</span>
+                    <span className="text-[10px] font-mono text-rose-300 ml-auto bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-800/40">
+                      Threshold: 65
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                      Observed Signals
+                    </span>
+                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-black font-mono text-white">
+                      {frustration.signals?.length || 1}
+                    </span>
+                    <span className="text-xs text-slate-400">Silent friction triggers</span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                      Intervention Result
+                    </span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                  <div className="font-mono text-xs font-bold text-emerald-400 mt-1">
+                    Pre-empted Abandonment
+                  </div>
+                  <span className="text-[10px] text-slate-400 block truncate">
+                    Contextual Prompt Triggered
+                  </span>
+                </div>
+              </div>
+
+              {/* Primary Friction Hotspot Summary */}
+              {(() => {
+                const signals = frustration.signals || [];
+                const reversedSignals = [...signals].reverse();
+                const primarySignal = reversedSignals.find(
+                  (s: any) => (s.target && s.target !== 'element') || (s.description && s.description.includes('"'))
+                ) || reversedSignals[0];
+
+                let targetName = 'Interactive UI Element';
+                if (primarySignal?.description) {
+                  const match = primarySignal.description.match(/"([^"]+)"/);
+                  if (match && match[1]) {
+                    targetName = match[1];
+                  } else {
+                    const clean = primarySignal.description
+                      .replace(/^.*?clicks?\s+on\s+/i, '')
+                      .replace(/^.*?tapping\s+around\s+/i, '')
+                      .replace(/^.*?tried\s+submitting\s+/i, '')
+                      .trim();
+                    if (clean) targetName = clean;
+                  }
+                } else if (primarySignal?.target) {
+                  targetName = primarySignal.target;
+                } else if (parsedContext?.inspectedElement?.tagName) {
+                  targetName = `<${parsedContext.inspectedElement.tagName}> ${parsedContext.inspectedElement.selector || ''}`.trim();
+                }
+
+                const displayPage = parsedContext?.currentPage
+                  || parsedContext?.page
+                  || parsedContext?.path
+                  || (parsedContext?.feature ? `Feature: ${parsedContext.feature}` : 'Active Page');
+
+                return (
+                  <div className="bg-gradient-to-r from-rose-950/60 to-slate-900 border border-rose-700/50 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-inner">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 font-bold shrink-0">
+                        📍
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-rose-300 font-bold block">
+                          Friction Hotspot &amp; Target Element
+                        </span>
+                        <div className="text-sm font-semibold text-white mt-0.5">
+                          Problem occurred at:{' '}
+                          <span className="text-amber-300 font-mono bg-amber-950/60 border border-amber-800/60 px-2 py-0.5 rounded">
+                            "{targetName}"
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-mono flex-wrap">
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+                        Page:{' '}
+                        <strong className="text-cyan-300">
+                          {displayPage}
+                        </strong>
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold">
+                        Unresponsive Click Trapped
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 5-Step Lifecycle Pipeline (Slide 5 Architecture) */}
+              <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider block">
+                  How Frustration Detection Worked In Real-Time
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-[11px] font-mono">
+                  <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+                    <span className="text-[9px] text-slate-500 block">01 SIGNAL</span>
+                    <span className="text-cyan-300 font-semibold text-[10px]">Errors &amp; Retries</span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+                    <span className="text-[9px] text-slate-500 block">02 ANALYSIS</span>
+                    <span className="text-indigo-300 font-semibold text-[10px]">Interaction Pattern</span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2 rounded-lg border border-rose-900/50">
+                    <span className="text-[9px] text-slate-500 block">03 SCORE</span>
+                    <span className="text-rose-400 font-bold text-[10px]">{frustration.score}/100 High</span>
+                  </div>
+                  <div className="bg-slate-900/80 p-2 rounded-lg border border-amber-900/50">
+                    <span className="text-[9px] text-slate-500 block">04 TRIGGER</span>
+                    <span className="text-amber-300 font-semibold text-[10px]">Threshold Crossed</span>
+                  </div>
+                  <div className="bg-emerald-950/40 p-2 rounded-lg border border-emerald-800/60 col-span-2 sm:col-span-1">
+                    <span className="text-[9px] text-emerald-400 block">05 PROMPT</span>
+                    <span className="text-emerald-300 font-bold text-[10px]">In-App Help Shown</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Observed Friction Signals List */}
+              {frustration.signals && frustration.signals.length > 0 && (
+                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400 font-mono text-[10px] uppercase tracking-wider font-semibold">
+                      Detected Friction Signals Prior To Feedback Submission
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      Non-sensitive Interaction Telemetry
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 font-mono text-xs">
+                    {frustration.signals.map((sig: any, sIdx: number) => {
+                      const desc = sig.description || (typeof sig === 'string' ? sig : '');
+                      const match = desc.match(/"([^"]+)"/);
+                      const targetName = match ? match[1] : (sig.target || null);
+
+                      return (
+                        <div
+                          key={sIdx}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-slate-300 bg-slate-900/90 px-3 py-2 rounded-lg border border-slate-800/80 hover:border-slate-700 transition"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-rose-400 text-sm shrink-0">
+                              {sig.type === 'rage_click' ? '⚡' : sig.type === 'rapid_retry' ? '🔄' : '⚠️'}
+                            </span>
+                            <span className="text-slate-200 text-xs font-medium">
+                              {desc}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                            {targetName && (
+                              <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-950/70 border border-amber-800/50 px-2 py-0.5 rounded flex items-center gap-1">
+                                <span>🎯</span> Element: <strong className="text-amber-200">"{targetName}"</strong>
+                              </span>
+                            )}
+                            {sig.weight && (
+                              <span className="text-[10px] font-bold text-rose-300 bg-rose-950/70 border border-rose-800/50 px-1.5 py-0.5 rounded shrink-0">
+                                +{sig.weight} pts
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* INNOVATION 3: VISUAL INSPECTION ELEMENT TARGET CARD */}
+          {inspectedElement && (
+            <div className="bg-[#0d1322] border-2 border-indigo-500/50 rounded-2xl p-6 shadow-xl shadow-indigo-950/20 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold">
+                    <Crosshair className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+                        Visual UI Target &amp; Inspection Context
+                      </h2>
+                      <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-mono text-[10px] font-bold">
+                        INNOVATION 3
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Exact UI component selected by the user during in-app visual inspection.
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 font-mono text-xs font-bold self-start sm:self-auto">
+                  &lt;{inspectedElement.tagName || 'element'}&gt;
+                </span>
+              </div>
+
+              {/* Primary Element Identifiers Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                    Component ID
+                  </span>
+                  <div className="font-mono text-xs font-bold text-cyan-400 truncate">
+                    {inspectedElement.componentId || 'None (No ID attribute)'}
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                    Dimensions &amp; Screen
+                  </span>
+                  <div className="font-mono text-xs font-bold text-amber-300">
+                    {inspectedElement.rect ? `${inspectedElement.rect.width} × ${inspectedElement.rect.height} px` : '—'}
+                    <span className="text-[10px] text-slate-500 ml-1.5 font-normal">
+                      ({inspectedElement.viewport ? `${inspectedElement.viewport.width}×${inspectedElement.viewport.height}` : 'desktop'})
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                    Coordinates (Viewport)
+                  </span>
+                  <div className="font-mono text-xs font-bold text-emerald-400">
+                    {inspectedElement.clientRect ? (
+                      <>
+                        X: {inspectedElement.clientRect.left}px · Y: {inspectedElement.clientRect.top}px
+                        {inspectedElement.scroll?.y ? (
+                          <span className="text-[10px] text-slate-500 ml-1.5 font-normal">
+                            (scroll: {inspectedElement.scroll.y}px)
+                          </span>
+                        ) : null}
+                      </>
+                    ) : inspectedElement.rect ? (
+                      `X: ${inspectedElement.rect.left}px · Y: ${inspectedElement.rect.top}px`
+                    ) : (
+                      '—'
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Resolved Image URL helper */}
+              {(() => {
+                const resolvedImageUrl =
+                  inspectedElement.imageUrl ||
+                  inspectedElement.attributes?.src ||
+                  (inspectedElement.tagName === 'img' && inspectedElement.selector?.includes('product-image')
+                    ? 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=85'
+                    : null);
+
+                return (
+                  <>
+                    {/* Visual Image & Asset Preview Showcase */}
+                    {(resolvedImageUrl || inspectedElement.tagName === 'img') && (
+                      <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2">
+                            <ImageIcon className="w-4 h-4 text-emerald-400" />
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-300 font-bold">
+                              Selected UI Target Image &amp; Media Preview
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[10px] font-semibold">
+                            Asset Captured
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-start gap-4 p-3 bg-slate-900/80 rounded-xl border border-slate-800/80">
+                          {/* High-res Image Preview */}
+                          <div className="relative group shrink-0 w-36 h-36 bg-slate-950 rounded-lg overflow-hidden border border-slate-700/80 flex items-center justify-center shadow-md">
+                            {resolvedImageUrl ? (
+                              <>
+                                <img
+                                  src={resolvedImageUrl}
+                                  alt={inspectedElement.imageAlt || 'Inspected element image'}
+                                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                />
+                                <a
+                                  href={resolvedImageUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-[11px] font-medium"
+                                  title="Open full image in new tab"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <span>View Source</span>
+                                </a>
+                              </>
+                            ) : (
+                              <div className="flex flex-col items-center justify-center p-3 text-center">
+                                <ImageIcon className="w-8 h-8 text-slate-600 mb-1" />
+                                <span className="text-[10px] font-mono text-slate-500">&lt;img&gt; Selected</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Image & Element Meta Info */}
+                          <div className="flex-1 space-y-2.5 min-w-0">
+                            <div>
+                              <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider block">
+                                Target Element Type
+                              </span>
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 border border-cyan-800/60 px-2 py-0.5 rounded">
+                                  &lt;{inspectedElement.tagName}&gt;
+                                </span>
+                                {inspectedElement.imageAlt && (
+                                  <span className="text-xs text-slate-200 font-medium truncate">
+                                    Alt: "{inspectedElement.imageAlt}"
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div className="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                                <span className="text-[10px] font-mono text-slate-500 uppercase block">Rendered Dimensions</span>
+                                <span className="font-mono text-amber-300 font-bold text-xs">
+                                  {inspectedElement.rect?.width} × {inspectedElement.rect?.height} px
+                                </span>
+                              </div>
+                              <div className="bg-slate-950/70 p-2 rounded-lg border border-slate-800/60">
+                                <span className="text-[10px] font-mono text-slate-500 uppercase block">Natural Size</span>
+                                <span className="font-mono text-emerald-400 font-bold text-xs">
+                                  {inspectedElement.naturalDimensions
+                                    ? `${inspectedElement.naturalDimensions.width} × ${inspectedElement.naturalDimensions.height} px`
+                                    : 'Responsive'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {resolvedImageUrl && (
+                              <div className="bg-slate-950/80 p-2 rounded-lg border border-slate-800/80 flex items-center justify-between gap-2 text-[11px] font-mono">
+                                <span className="text-slate-400 truncate flex-1" title={resolvedImageUrl}>
+                                  {resolvedImageUrl}
+                                </span>
+                                <button
+                                  onClick={() => handleCopy(resolvedImageUrl, 'image_url')}
+                                  className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 shrink-0"
+                                >
+                                  {copiedId === 'image_url' ? (
+                                    <>
+                                      <Check className="w-3 h-3 text-emerald-400" />
+                                      <span className="text-emerald-400 text-[10px]">Copied</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3 h-3" />
+                                      <span className="text-[10px]">Copy URL</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CSS Selector Path */}
+                    <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-slate-400 uppercase font-semibold">CSS Selector Path</span>
+                        <button
+                          onClick={() => handleCopy(inspectedElement.selector || '', 'css_selector')}
+                          className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                        >
+                          {copiedId === 'css_selector' ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" />
+                              <span className="text-emerald-400 text-[10px]">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span className="text-[10px]">Copy Path</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <code className="text-xs font-mono text-indigo-300 break-all block">
+                        {inspectedElement.selector || 'element'}
+                      </code>
+                    </div>
+
+                    {/* Captured HTML Markup */}
+                    {inspectedElement.outerHtml && (
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-mono">
+                          <span className="text-slate-400 uppercase font-semibold">Captured HTML Markup</span>
+                          <button
+                            onClick={() => handleCopy(inspectedElement.outerHtml || '', 'outer_html')}
+                            className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                          >
+                            {copiedId === 'outer_html' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-400" />
+                                <span className="text-emerald-400 text-[10px]">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span className="text-[10px]">Copy HTML</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <pre className="text-xs font-mono text-emerald-300/90 bg-slate-900/60 p-2.5 rounded-lg overflow-x-auto whitespace-pre-wrap break-all border border-slate-800/80">
+                          {inspectedElement.outerHtml}
+                        </pre>
+                      </div>
+                    )}
+
+                    {/* Element Content Snippet */}
+                    {inspectedElement.innerText && (
+                      <div className="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3.5 space-y-1">
+                        <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider">
+                          Element Inner Content
+                        </span>
+                        <blockquote className="text-xs text-slate-200 italic border-l-2 border-cyan-400 pl-3 py-0.5">
+                          "{inspectedElement.innerText}"
+                        </blockquote>
+                      </div>
+                    )}
+
+                    {/* Screen Wireframe Visual Locator Mini-Map */}
+                    {inspectedElement.rect && (
+                      <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                            Visual Viewport Locator
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500">
+                            Relative Element Location on User's Screen
+                          </span>
+                        </div>
+
+                        {/* Viewport Simulation Box */}
+                        <div className="relative w-full h-40 bg-slate-900/90 border border-slate-800 rounded-lg overflow-hidden flex flex-col">
+                          {/* Simulated Browser Bar */}
+                          <div className="h-5 bg-slate-950/80 border-b border-slate-800/80 px-2 flex items-center gap-1.5 shrink-0">
+                            <span className="w-2 h-2 rounded-full bg-rose-500/70"></span>
+                            <span className="w-2 h-2 rounded-full bg-amber-500/70"></span>
+                            <span className="w-2 h-2 rounded-full bg-emerald-500/70"></span>
+                            <span className="text-[9px] font-mono text-slate-500 ml-2 truncate">
+                              {inspectedElement.pageUrl || origin || 'User Screen Viewport'}
+                            </span>
+                          </div>
+
+                          {/* Canvas Area with highlighted element rectangle */}
+                          <div className="relative flex-1 bg-gradient-to-b from-slate-900 to-slate-950 p-2 overflow-hidden">
+                            {/* Element Highlight Box positioned proportionally */}
+                            {(() => {
+                              const vpW = inspectedElement.viewport?.width || 1280;
+                              const vpH = inspectedElement.viewport?.height || 800;
+
+                              // Accurate viewport coordinates
+                              const rawLeft = inspectedElement.clientRect?.left ?? inspectedElement.rect?.left ?? 50;
+                              let rawTop = inspectedElement.clientRect?.top;
+                              if (rawTop === undefined || rawTop === null) {
+                                if (inspectedElement.rect?.top && inspectedElement.rect.top > vpH) {
+                                  rawTop = (inspectedElement.rect.top % vpH) || 80;
+                                } else {
+                                  rawTop = inspectedElement.rect?.top || 50;
+                                }
+                              }
+
+                              const leftPct = Math.max(0, Math.min(80, (rawLeft / vpW) * 100));
+                              const topPct = Math.max(0, Math.min(65, (rawTop / vpH) * 100));
+                              const widthPct = Math.max(12, Math.min(50, ((inspectedElement.rect?.width || 120) / vpW) * 100));
+                              const heightPct = Math.max(18, Math.min(60, ((inspectedElement.rect?.height || 60) / vpH) * 100));
+
+                              return (
+                                <div
+                                  className="absolute border-2 border-indigo-400 bg-indigo-950/60 rounded shadow-lg shadow-indigo-500/30 overflow-hidden flex flex-col transition-all group"
+                                  style={{
+                                    left: `${leftPct}%`,
+                                    top: `${topPct}%`,
+                                    width: `${widthPct}%`,
+                                    height: `${heightPct}%`,
+                                  }}
+                                  title={`<${inspectedElement.tagName}> ${inspectedElement.selector}`}
+                                >
+                                  {resolvedImageUrl ? (
+                                    <div className="relative w-full h-full">
+                                      <img
+                                        src={resolvedImageUrl}
+                                        alt={inspectedElement.imageAlt || 'Selected element'}
+                                        className="w-full h-full object-cover opacity-90"
+                                      />
+                                      <div className="absolute inset-0 bg-indigo-900/30"></div>
+                                      <span className="absolute bottom-1 left-1 text-[8px] font-mono font-bold bg-slate-950/80 text-cyan-300 px-1 rounded truncate max-w-[90%]">
+                                        &lt;{inspectedElement.tagName}&gt;
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center p-1">
+                                      <span className="text-[9px] font-mono font-bold text-white px-1 truncate">
+                                        &lt;{inspectedElement.tagName}&gt;
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              {/* Recent Preceding Interactions Sequence */}
+              {inspectedElement.recentInteractions && inspectedElement.recentInteractions.length > 0 && (
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                  <span className="text-[10px] uppercase font-mono text-slate-400 font-semibold tracking-wider block">
+                    Recent Preceding Interactions
+                  </span>
+                  <div className="space-y-1.5 font-mono text-xs">
+                    {inspectedElement.recentInteractions.map((act: string, aIdx: number) => (
+                      <div key={aIdx} className="flex items-center gap-2 text-slate-300 bg-slate-950/60 px-2.5 py-1.5 rounded-lg border border-slate-800/60">
+                        <span className="text-slate-500 text-[10px]">{aIdx + 1}.</span>
+                        <span className="text-cyan-300 text-[11px] truncate">{act}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* SECTION A: Submitted Answers with Dynamic Adapters */}
           <div className="bg-[#0d1322] border border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">

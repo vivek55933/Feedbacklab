@@ -15,13 +15,16 @@ import {
 } from 'lucide-react';
 
 export const Overview: React.FC = () => {
-  const { currentProject, currentEnvironment, setActiveTab } = useApp();
+  const { currentProject, currentEnvironment, setActiveTab, isLoading: isAppLoading, loadError, refreshProjects, setCreateProjectModalOpen } = useApp();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchOverview = async () => {
-    if (!currentProject || !currentEnvironment) return;
+    if (!currentProject || !currentEnvironment) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
@@ -38,11 +41,46 @@ export const Overview: React.FC = () => {
     fetchOverview();
   }, [currentProject?.id, currentEnvironment?.id]);
 
-  if (loading && !data) {
+  if (isAppLoading || (loading && !data && currentProject && currentEnvironment)) {
     return (
       <div className="flex items-center justify-center h-96 text-slate-400">
         <RefreshCw className="w-6 h-6 animate-spin mr-2 text-indigo-400" />
         <span>Calculating real-time platform intelligence...</span>
+      </div>
+    );
+  }
+
+  if (!currentProject && !isAppLoading) {
+    return (
+      <div className="glass-panel rounded-2xl p-10 text-center max-w-lg mx-auto bg-[#0d1322] border border-slate-800 my-12">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-4 border border-indigo-500/20">
+          <Activity className="w-6 h-6" />
+        </div>
+        <h3 className="text-lg font-bold text-white mb-2">
+          {loadError ? 'Backend API Not Connected' : 'No Project Selected'}
+        </h3>
+        <p className="text-sm text-slate-400 mb-6">
+          {loadError
+            ? 'The dashboard could not fetch projects from the backend API. Please make sure the API server is running.'
+            : 'Select an existing project from the top bar or create a new project to start tracking user feedback.'}
+        </p>
+        <div className="flex items-center justify-center gap-3">
+          <button
+            onClick={() => refreshProjects()}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold inline-flex items-center gap-2 transition-all shadow-lg shadow-indigo-500/20"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Retry Connection</span>
+          </button>
+          {!loadError && (
+            <button
+              onClick={() => setCreateProjectModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold inline-flex items-center gap-2 border border-slate-700 transition-all"
+            >
+              <span>+ Create Project</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }

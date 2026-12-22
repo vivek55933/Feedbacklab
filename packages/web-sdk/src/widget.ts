@@ -10,13 +10,15 @@ export class WidgetRenderer {
   private answers: Map<string, string | number | boolean | string[]> = new Map();
   private onSubmitCallback: ((answers: { questionId: string; value: string | number | boolean | string[] }[], context: FormContext) => Promise<boolean>) | null = null;
   private onCloseCallback: (() => void) | null = null;
+  private onReinspectCallback: (() => void) | null = null;
   private autoCloseTimer: any = null;
 
   public render(
     form: FormDto,
     context: FormContext,
     onSubmit: (answers: { questionId: string; value: string | number | boolean | string[] }[], context: FormContext) => Promise<boolean>,
-    onClose: () => void
+    onClose: () => void,
+    onReinspect?: () => void
   ): void {
     this.close(); // Clean up existing if any
 
@@ -25,6 +27,7 @@ export class WidgetRenderer {
     this.answers.clear();
     this.onSubmitCallback = onSubmit;
     this.onCloseCallback = onClose;
+    this.onReinspectCallback = onReinspect || null;
 
     if (typeof document === 'undefined') return;
 
@@ -53,6 +56,76 @@ export class WidgetRenderer {
       .join('');
 
     const showBranding = form.settings?.showBranding !== false;
+    const el = this.context.inspectedElement;
+    const inspectCardHtml = el
+      ? `
+      <div class="fl-inspect-card" id="fl-inspect-banner">
+        <div class="fl-inspect-header">
+          <div class="fl-inspect-title">
+            <span>🎯</span>
+            <span>Targeted UI Element</span>
+          </div>
+          <div class="fl-inspect-actions">
+            ${this.onReinspectCallback ? `<button type="button" class="fl-inspect-action-btn" id="fl-inspect-change-action">Change</button>` : ''}
+            <button type="button" class="fl-inspect-action-btn fl-inspect-action-remove" id="fl-inspect-remove-action" title="Clear element context">&times;</button>
+          </div>
+        </div>
+
+        ${
+          el.imageUrl
+            ? `
+          <div class="fl-inspect-media-preview">
+            <img src="${this.escapeHtml(el.imageUrl)}" class="fl-inspect-thumb" alt="${this.escapeHtml(el.imageAlt || el.tagName)}" />
+            <div class="fl-inspect-media-info">
+              <div class="fl-inspect-elem-tag">
+                <code>&lt;${this.escapeHtml(el.tagName)}${el.componentId ? ` id="${this.escapeHtml(el.componentId)}"` : ''}&gt;</code>
+              </div>
+              ${el.imageAlt ? `<div class="fl-inspect-alt-text">"${this.escapeHtml(el.imageAlt)}"</div>` : ''}
+              <div class="fl-inspect-dim-badge">${el.rect.width} &times; ${el.rect.height}px</div>
+            </div>
+          </div>
+        `
+            : `
+          <div class="fl-inspect-elem-tag">
+            <code>&lt;${this.escapeHtml(el.tagName)}${el.componentId ? ` id="${this.escapeHtml(el.componentId)}"` : ''}&gt;</code>
+          </div>
+        `
+        }
+
+        <div class="fl-inspect-selector-text" title="${this.escapeHtml(el.selector)}">
+          ${this.escapeHtml(el.selector)}
+        </div>
+        ${el.innerText ? `<div class="fl-inspect-snippet">"${this.escapeHtml(el.innerText)}"</div>` : ''}
+      </div>
+    `
+      : '';
+
+    const frust = this.context.frustration;
+    const frustrationCardHtml = frust
+      ? `
+      <div class="fl-frust-summary-card">
+        <div class="fl-frust-summary-header">
+          <div class="fl-frust-summary-title">
+            <span>⚡</span>
+            <span>Silent Friction Detected (${frust.score}/100)</span>
+          </div>
+          <span class="fl-frust-summary-level fl-level-${frust.level}">${frust.level.toUpperCase()}</span>
+        </div>
+        ${
+          frust.recentTriggers && frust.recentTriggers.length > 0
+            ? `
+          <div class="fl-frust-summary-triggers">
+            ${frust.recentTriggers
+              .slice(-2)
+              .map((t) => `<div class="fl-frust-trigger-item">⚠️ ${this.escapeHtml(t)}</div>`)
+              .join('')}
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `
+      : '';
 
     return `
       <div class="fl-header">
@@ -62,6 +135,8 @@ export class WidgetRenderer {
         </div>
         <button class="fl-close-btn" id="fl-close-action" aria-label="Close form">&times;</button>
       </div>
+      ${frustrationCardHtml}
+      ${inspectCardHtml}
       <form class="fl-body" id="fl-form-element">
         ${questionsHtml}
       </form>
@@ -201,6 +276,21 @@ export class WidgetRenderer {
   private bindEvents(wrapper: HTMLElement): void {
     const closeBtn = wrapper.querySelector('#fl-close-action');
     closeBtn?.addEventListener('click', () => this.close());
+
+    // Inspect banner handlers
+    const removeInspectBtn = wrapper.querySelector('#fl-inspect-remove-action');
+    removeInspectBtn?.addEventListener('click', () => {
+      delete this.context.inspectedElement;
+      wrapper.querySelector('#fl-inspect-banner')?.remove();
+    });
+
+    const changeInspectBtn = wrapper.querySelector('#fl-inspect-change-action');
+    changeInspectBtn?.addEventListener('click', () => {
+      this.close();
+      if (this.onReinspectCallback) {
+        this.onReinspectCallback();
+      }
+    });
 
     const submitBtn = wrapper.querySelector('#fl-submit-action') as HTMLButtonElement;
     submitBtn?.addEventListener('click', () => this.handleSubmit(wrapper));

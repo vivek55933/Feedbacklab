@@ -29,7 +29,10 @@ export const Forms: React.FC = () => {
   const [editingForm, setEditingForm] = useState<any | null>(null);
 
   const fetchForms = async () => {
-    if (!currentProject || !currentEnvironment) return;
+    if (!currentProject || !currentEnvironment) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const data = await api.getForms(currentProject.id, currentEnvironment.id);

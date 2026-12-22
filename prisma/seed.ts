@@ -118,11 +118,15 @@ async function main() {
     data: [
       { projectId: saasProject.id, environmentId: saasDev.id, domain: 'http://localhost:3000' },
       { projectId: saasProject.id, environmentId: saasDev.id, domain: 'http://localhost:5173' },
+      { projectId: saasProject.id, environmentId: saasDev.id, domain: 'http://localhost:8080' },
       { projectId: saasProject.id, environmentId: saasDev.id, domain: 'http://127.0.0.1:3000' },
       { projectId: saasProject.id, environmentId: saasDev.id, domain: 'http://127.0.0.1:5173' },
+      { projectId: saasProject.id, environmentId: saasDev.id, domain: 'http://127.0.0.1:8080' },
       { projectId: saasProject.id, environmentId: saasTest.id, domain: 'https://test.acme.com' },
       { projectId: saasProject.id, environmentId: saasProd.id, domain: 'https://app.acme.com' },
       { projectId: ecomProject.id, environmentId: ecomDev.id, domain: 'http://localhost:3000' },
+      { projectId: ecomProject.id, environmentId: ecomDev.id, domain: 'http://localhost:8080' },
+      { projectId: ecomProject.id, environmentId: ecomDev.id, domain: 'http://127.0.0.1:8080' },
     ],
   });
 
